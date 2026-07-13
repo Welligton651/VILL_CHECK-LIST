@@ -1,668 +1,1374 @@
-<!DOCTYPE html>
-<html lang="pt-PT">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Painel de Frotas - Monitorização Diária</title>
-    
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- Chart.js para os gráficos -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-
-    <style>
-        /* Animações CSS personalizadas */
-        @keyframes scaleInFade {
-            0% { opacity: 0; transform: scale(0.9) translateY(20px); }
-            100% { opacity: 1; transform: scale(1) translateY(0); }
+<!doctype html>
+<html lang="pt-BR" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TransportHub - Sistema de Demandas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+  <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#374151',
+                        secondary: '#6b7280',
+                        accent: '#9ca3af',
+                        success: '#10b981',
+                        warning: '#f59e0b',
+                        danger: '#ef4444'
+                    },
+                    screens: {
+                        'tv-sm': '1366px',  // Smart TV 32"
+                        'tv-md': '1920px',  // Smart TV 40"+ e Full HD
+                        'tv-lg': '2560px',  // Smart TV 4K
+                        'tablet': '768px',   // Tablets
+                        'mobile': '480px'    // Smartphones
+                    }
+                }
+            }
         }
-        @keyframes slideUpFade {
-            0% { opacity: 0; transform: translateY(40px); }
-            100% { opacity: 1; transform: translateY(0); }
-        }
-        .anim-scale-in {
-            animation: scaleInFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-        .anim-slide-up {
-            animation: slideUpFade 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-            animation-delay: 0.15s; 
-            opacity: 0;
+    </script>
+  <style>
+        body {
+            box-sizing: border-box;
+            font-size: 16px;
         }
         
-        /* Custom scrollbar para a tabela */
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: #0f172a; }
-        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        /* Responsividade para Smart TVs */
+        @media screen and (min-width: 1366px) {
+            body { font-size: 18px; }
+            .tv-text-lg { font-size: 1.5rem; }
+            .tv-text-xl { font-size: 2rem; }
+            .tv-text-2xl { font-size: 2.5rem; }
+            .tv-text-3xl { font-size: 3rem; }
+            .tv-padding { padding: 2rem; }
+            .tv-margin { margin: 1.5rem; }
+        }
+        
+        @media screen and (min-width: 1920px) {
+            body { font-size: 20px; }
+            .tv-text-lg { font-size: 1.75rem; }
+            .tv-text-xl { font-size: 2.25rem; }
+            .tv-text-2xl { font-size: 2.75rem; }
+            .tv-text-3xl { font-size: 3.5rem; }
+            .tv-padding { padding: 2.5rem; }
+            .tv-margin { margin: 2rem; }
+        }
+        
+        @media screen and (min-width: 2560px) {
+            body { font-size: 24px; }
+            .tv-text-lg { font-size: 2rem; }
+            .tv-text-xl { font-size: 2.5rem; }
+            .tv-text-2xl { font-size: 3rem; }
+            .tv-text-3xl { font-size: 4rem; }
+            .tv-padding { padding: 3rem; }
+            .tv-margin { margin: 2.5rem; }
+        }
+        
+        /* Otimizações para tablets */
+        @media screen and (min-width: 768px) and (max-width: 1365px) {
+            .tablet-grid { grid-template-columns: repeat(2, 1fr); }
+            .tablet-text { font-size: 1.1rem; }
+            .tablet-padding { padding: 1.5rem; }
+        }
+        
+        /* Otimizações para dispositivos móveis */
+        @media screen and (max-width: 767px) {
+            .mobile-grid { grid-template-columns: 1fr; }
+            .mobile-text { font-size: 0.9rem; }
+            .mobile-padding { padding: 1rem; }
+            .mobile-scroll { overflow-x: auto; }
+        }
+        
+        /* Melhorias para Android TV */
+        .focusable {
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+        
+        .focusable:focus,
+        .focusable:hover {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+            outline: none;
+            transform: scale(1.05);
+        }
+        
+        /* Botões maiores para TV */
+        .tv-button {
+            min-height: 48px;
+            min-width: 120px;
+            font-weight: 600;
+            border-radius: 8px;
+        }
+        
+        @media screen and (min-width: 1366px) {
+            .tv-button {
+                min-height: 56px;
+                min-width: 140px;
+                font-size: 1.1rem;
+            }
+        }
+        
+        @media screen and (min-width: 1920px) {
+            .tv-button {
+                min-height: 64px;
+                min-width: 160px;
+                font-size: 1.2rem;
+            }
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #1f2937 0%, #374151 50%, #6b7280 100%);
+        }
+        
+        .card-shadow {
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        
+        .animate-pulse-slow {
+            animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        
+        .status-indicator {
+            animation: blink 2s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0.3; }
+        }
+        
+        .timeline-item {
+            position: relative;
+        }
+        
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: 20px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: linear-gradient(to bottom, #374151, #6b7280);
+        }
+        
+        .timeline-item:last-child::before {
+            display: none;
+        }
+        
+        /* Scrollbar personalizada para Android */
+        ::-webkit-scrollbar {
+            width: 12px;
+            height: 12px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 6px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            border-radius: 6px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, #2563eb, #7c3aed);
+        }
     </style>
-</head>
-<body class="min-h-screen bg-slate-900 text-slate-200 font-sans selection:bg-indigo-500/30 pb-12">
-
-    <!-- Toast Notification -->
-    <div id="toast" class="fixed bottom-6 right-6 bg-slate-800 border border-slate-700 text-white px-5 py-3 rounded-xl shadow-2xl z-50 flex items-center gap-3 anim-scale-in hidden transition-opacity duration-300">
-        <i data-lucide="activity" class="text-indigo-400 w-5 h-5"></i>
-        <span id="toastMessage" class="text-sm font-bold"></span>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+  <script src="/_sdk/element_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full bg-gray-50">
+  <div class="min-h-full"><header class="gradient-bg shadow-lg" id="mainHeader">
+    <div class="max-w-full mx-auto responsive-padding">
+     <div class="flex justify-between items-center py-2 sm:py-4 md:py-6 tv-sm:py-8 tv-md:py-10">
+      <div class="flex items-center">
+       <div class="flex-shrink-0">
+        <svg class="h-8 w-8 tv-sm:h-12 tv-sm:w-12 tv-md:h-16 tv-md:w-16 text-white" fill="currentColor" viewbox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+        </svg>
+       </div>
+       <div class="ml-3 tv-sm:ml-6">
+        <h1 class="text-lg tv-sm:text-2xl tv-md:text-3xl tv-lg:text-4xl font-bold text-white tv-text-2xl">TRANSPORTE &amp; DEMANDAS - SEMCAS</h1>
+        <p class="text-xs tv-sm:text-base tv-md:text-lg text-indigo-100 tv-text-lg">Sistema de Gerenciamento de Demandas by WELLIGTON FERREIRA</p>
+       </div>
+      </div>
+      <div class="flex items-center space-x-2 tv-sm:space-x-4 tv-md:space-x-6">
+       <div class="text-white text-right hidden sm:block">
+        <p class="text-xs tv-sm:text-sm tv-md:text-base opacity-90">Hoje</p>
+        <p class="text-sm tv-sm:text-base tv-md:text-lg font-semibold tv-text-lg" id="currentDate"></p>
+       </div>
+       <div class="h-6 w-6 tv-sm:h-10 tv-sm:w-10 tv-md:h-12 tv-md:w-12 bg-white bg-opacity-20 rounded-full flex items-center justify-center">
+        <svg class="h-3 w-3 tv-sm:h-5 tv-sm:w-5 tv-md:h-6 tv-md:w-6 text-white" fill="currentColor" viewbox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+        </svg>
+       </div>
+      </div>
+     </div>
     </div>
-
-    <!-- HEADER PRINCIPAL -->
-    <header class="bg-slate-900/50 backdrop-blur-md border-b border-slate-800 sticky top-0 z-20">
-        <div class="max-w-7xl mx-auto px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
-            <div class="flex items-center gap-4">
-                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
-                    <i data-lucide="activity" class="text-white w-6 h-6"></i>
-                </div>
-                <div>
-                    <h1 class="text-2xl font-black tracking-tight text-white leading-tight">Painel de Frotas</h1>
-                    <p class="text-sm text-slate-400 font-medium">Controlo Diário de Check-lists</p>
-                </div>
-            </div>
-            
-            <div class="flex items-center gap-4">
-                <div class="hidden md:flex flex-col items-end mr-2">
-                    <span id="currentDateHeader" class="text-sm font-bold text-slate-300"></span>
-                    <span id="lastSyncHeader" class="text-xs text-slate-500 hidden"></span>
-                </div>
-                <button id="btnSync" onclick="syncExecutions()" class="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold transition-all shadow-lg bg-white text-slate-900 hover:bg-indigo-50 hover:text-indigo-700 hover:-translate-y-0.5">
-                    <i data-lucide="refresh-cw" id="syncIcon" class="w-5 h-5"></i>
-                    <span id="syncText">Sincronizar Dados</span>
-                </button>
-            </div>
+   </header><nav class="bg-white shadow-sm border-b" id="mainNav">
+    <div class="max-w-full mx-auto px-4 sm:px-6 lg:px-8 tv-padding tablet-padding mobile-padding">
+     <div class="flex flex-wrap justify-center tv-sm:justify-start space-x-2 tv-sm:space-x-4 tv-md:space-x-8 mobile-scroll"><button onclick="showTab('dashboard')" id="tab-dashboard" class="tab-button focusable tv-button active py-3 tv-sm:py-4 tv-md:py-5 px-2 tv-sm:px-4 tv-md:px-6 border-b-2 border-primary text-primary font-medium text-xs tv-sm:text-sm tv-md:text-base tv-text-lg whitespace-nowrap">
+       <svg class="w-4 h-4 inline mr-2" fill="currentColor" viewbox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" />
+       </svg> Dashboard </button> <button onclick="showTab('cadastro')" id="tab-cadastro" class="tab-button focusable tv-button py-3 tv-sm:py-4 tv-md:py-5 px-2 tv-sm:px-4 tv-md:px-6 border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium text-xs tv-sm:text-sm tv-md:text-base tv-text-lg whitespace-nowrap">
+       <svg class="w-4 h-4 inline mr-2" fill="currentColor" viewbox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+       </svg> Nova Demanda </button> <button onclick="showTab('timeline')" id="tab-timeline" class="tab-button focusable tv-button py-3 tv-sm:py-4 tv-md:py-5 px-2 tv-sm:px-4 tv-md:px-6 border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium text-xs tv-sm:text-sm tv-md:text-base tv-text-lg whitespace-nowrap">
+       <svg class="w-4 h-4 inline mr-2" fill="currentColor" viewbox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+       </svg> Timeline </button> <button onclick="showTab('motoristas')" id="tab-motoristas" class="tab-button focusable tv-button py-3 tv-sm:py-4 tv-md:py-5 px-2 tv-sm:px-4 tv-md:px-6 border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium text-xs tv-sm:text-sm tv-md:text-base tv-text-lg whitespace-nowrap">
+       <svg class="w-4 h-4 inline mr-2" fill="currentColor" viewbox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+       </svg> Motoristas </button> <button onclick="showTab('escala')" id="tab-escala" class="tab-button focusable tv-button py-3 tv-sm:py-4 tv-md:py-5 px-2 tv-sm:px-4 tv-md:px-6 border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium text-xs tv-sm:text-sm tv-md:text-base tv-text-lg whitespace-nowrap">
+       <svg class="w-4 h-4 inline mr-2" fill="currentColor" viewbox="0 0 24 24"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z" />
+       </svg> Escala </button> <button onclick="showTab('calendario')" id="tab-calendario" class="tab-button focusable tv-button py-3 tv-sm:py-4 tv-md:py-5 px-2 tv-sm:px-4 tv-md:px-6 border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium text-xs tv-sm:text-sm tv-md:text-base tv-text-lg whitespace-nowrap">
+       <svg class="w-4 h-4 inline mr-2" fill="currentColor" viewbox="0 0 24 24"><path d="M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H5V9h14v11z" />
+       </svg> Calendário </button>
+     </div>
+    </div>
+   </nav><main id="mainContainer" class="max-w-full mx-auto py-4 tv-sm:py-6 tv-md:py-8 px-4 sm:px-6 lg:px-8 tv-padding tablet-padding mobile-padding"><div id="dashboard-content" class="tab-content">
+     <div class="responsive-grid gap-2 xs:gap-3 sm:gap-4 md:gap-6 tv-sm:gap-8 tv-md:gap-10 mb-4 sm:mb-6 tv-sm:mb-8">
+      <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg card-shadow responsive-padding text-white focusable touch-friendly">
+       <div class="flex items-center">
+        <div class="flex-shrink-0">
+         <div class="w-6 h-6 xs:w-8 xs:h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 tv-sm:w-14 tv-sm:h-14 tv-md:w-16 tv-md:h-16 bg-white bg-opacity-20 rounded-md flex items-center justify-center">
+          <svg class="w-3 h-3 xs:w-4 xs:h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 tv-sm:w-7 tv-sm:h-7 tv-md:w-8 tv-md:h-8 text-white" fill="currentColor" viewbox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+         </div>
         </div>
-    </header>
-
-    <main class="max-w-7xl mx-auto px-6 mt-8 space-y-8">
+        <div class="ml-2 xs:ml-3 sm:ml-4 md:ml-5 w-0 flex-1">
+         <dl>
+          <dt class="text-xs xs:text-sm sm:text-base md:text-lg tv-sm:text-xl font-medium text-blue-100 truncate">
+           Demandas Hoje
+          </dt>
+          <dd class="text-sm xs:text-base sm:text-lg md:text-xl tv-sm:text-2xl tv-md:text-3xl tv-lg:text-4xl font-medium text-white" id="totalDemandas">
+           0
+          </dd>
+         </dl>
+        </div>
+       </div>
+      </div>
+      <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-lg card-shadow p-4 tv-sm:p-6 tv-md:p-8 text-white focusable">
+       <div class="flex items-center">
+        <div class="flex-shrink-0">
+         <div class="w-6 h-6 tv-sm:w-10 tv-sm:h-10 tv-md:w-12 tv-md:h-12 bg-white bg-opacity-20 rounded-md flex items-center justify-center">
+          <svg class="w-3 h-3 tv-sm:w-6 tv-sm:h-6 tv-md:w-7 tv-md:h-7 text-white" fill="currentColor" viewbox="0 0 24 24"><path d="M5 13l4 4L19 7" />
+          </svg>
+         </div>
+        </div>
+        <div class="ml-3 tv-sm:ml-5 w-0 flex-1">
+         <dl>
+          <dt class="text-xs tv-sm:text-sm tv-md:text-base font-medium text-green-100 truncate">
+           Concluídas
+          </dt>
+          <dd class="text-lg tv-sm:text-xl tv-md:text-2xl tv-lg:text-3xl font-medium text-white tv-text-xl" id="concluidas">
+           0
+          </dd>
+         </dl>
+        </div>
+       </div>
+      </div>
+      <div class="bg-gradient-to-br from-red-500 to-red-600 rounded-lg card-shadow p-4 tv-sm:p-6 tv-md:p-8 text-white focusable">
+       <div class="flex items-center">
+        <div class="flex-shrink-0">
+         <div class="w-6 h-6 tv-sm:w-10 tv-sm:h-10 tv-md:w-12 tv-md:h-12 bg-white bg-opacity-20 rounded-md flex items-center justify-center">
+          <svg class="w-3 h-3 tv-sm:w-6 tv-sm:h-6 tv-md:w-7 tv-md:h-7 text-white" fill="currentColor" viewbox="0 0 24 24"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+         </div>
+        </div>
+        <div class="ml-3 tv-sm:ml-5 w-0 flex-1">
+         <dl>
+          <dt class="text-xs tv-sm:text-sm tv-md:text-base font-medium text-red-100 truncate">
+           Pendentes
+          </dt>
+          <dd class="text-lg tv-sm:text-xl tv-md:text-2xl tv-lg:text-3xl font-medium text-white tv-text-xl" id="pendentes">
+           0
+          </dd>
+         </dl>
+        </div>
+       </div>
+      </div>
+      
+      <div class="bg-gradient-to-br from-purple-500 to-indigo-600 rounded-lg card-shadow p-4 tv-sm:p-6 tv-md:p-8 text-white focusable">
+       <div class="flex items-center">
+        <div class="flex-shrink-0">
+         <div class="w-6 h-6 tv-sm:w-10 tv-sm:h-10 tv-md:w-12 tv-md:h-12 bg-white bg-opacity-20 rounded-md flex items-center justify-center">
+          <svg class="w-3 h-3 tv-sm:w-6 tv-sm:h-6 tv-md:w-7 tv-md:h-7 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" /></svg>
+         </div>
+        </div>
+        <div class="ml-3 tv-sm:ml-5 w-0 flex-1">
+         <dl>
+          <dt class="text-xs tv-sm:text-sm tv-md:text-base font-medium text-purple-100 truncate" title="Total exportado nos Relatórios">
+           Total Atendidas (Geral)
+          </dt>
+          <dd class="text-lg tv-sm:text-xl tv-md:text-2xl tv-lg:text-3xl font-medium text-white tv-text-xl" id="totalHistorico">
+           0
+          </dd>
+         </dl>
+        </div>
+       </div>
+      </div>
+      </div>
+     
+     <div class="bg-white rounded-lg card-shadow p-4 tv-sm:p-6 mb-4 sm:mb-6 border-l-4 border-purple-500">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-3 sm:space-y-0">
+       <div>
+        <h3 class="text-base tv-sm:text-lg font-bold text-gray-900">Relatórios de Demandas Concluídas</h3>
+        <p class="text-xs tv-sm:text-sm text-gray-500">Exporte todo o histórico de <strong class="text-purple-600">Total Atendidas (Geral)</strong> para PDF, Excel ou HTML</p>
+       </div>
+       <div class="flex flex-wrap gap-2">
+        <button onclick="gerarRelatorioHTML()" class="focusable flex items-center px-3 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 text-sm font-medium transition-colors">
+         <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
+         Ver HTML
+        </button>
+        <button onclick="gerarRelatorioPDF()" class="focusable flex items-center px-3 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 text-sm font-medium transition-colors shadow-sm">
+         <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 24 24"><path d="M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 7.5c0 .83-.67 1.5-1.5 1.5H9v2H7.5V7H10c.83 0 1.5.67 1.5 1.5v1zm5 2c0 .83-.67 1.5-1.5 1.5h-2.5V7H15c.83 0 1.5.67 1.5 1.5v3zm4-3H19v1h1.5V11H19v2h-1.5V7h3v1.5zM9 9.5h1v-1H9v1zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm10 5.5h1v-3h-1v3z"/></svg>
+         Gerar PDF
+        </button>
+        <button onclick="gerarViewExcel()" class="focusable flex items-center px-3 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 text-sm font-medium transition-colors shadow-sm">
+         <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm-2 16H8v-2h4v2zm0-4H8v-2h4v2zm2-8h-4V4h4v6z"/></svg>
+         Exportar Excel
+        </button>
+       </div>
+      </div>
+     </div>
+     <div class="bg-white rounded-lg card-shadow p-4 tv-sm:p-6 tv-md:p-8">
+      <h3 class="text-base tv-sm:text-lg tv-md:text-xl font-medium text-gray-900 mb-4 tv-text-lg">Demandas Recentes</h3>
+      <div id="demandasRecentes" class="space-y-3">
+       <p class="text-gray-500 text-center py-6 tv-sm:py-8 text-sm tv-sm:text-base">Nenhuma demanda cadastrada ainda</p>
+      </div>
+     </div>
+    </div><div id="cadastro-content" class="tab-content hidden">
+     <div class="bg-white rounded-lg card-shadow p-4 tv-sm:p-6 tv-md:p-8">
+      <h2 class="text-xl tv-sm:text-2xl tv-md:text-3xl font-bold text-gray-900 mb-4 tv-sm:mb-6 tv-text-2xl">Nova Demanda de Transporte</h2>
+      <form id="demandaForm" class="space-y-4 tv-sm:space-y-6">
+       <div class="grid mobile-grid tablet-grid grid-cols-1 md:grid-cols-2 gap-4 tv-sm:gap-6">
+        <div><label for="solicitante" class="block text-xs tv-sm:text-sm tv-md:text-base font-medium text-gray-700 mb-2">Solicitante</label> <input type="text" id="solicitante" name="solicitante" required class="focusable w-full px-3 tv-sm:px-4 py-2 tv-sm:py-3 tv-md:py-4 text-sm tv-sm:text-base tv-md:text-lg border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+        </div>
+        <div><label for="setor" class="block text-xs tv-sm:text-sm tv-md:text-base font-medium text-gray-700 mb-2">Setor</label> <input type="text" id="setor" name="setor" required placeholder="Digite o nome do setor" class="focusable w-full px-3 tv-sm:px-4 py-2 tv-sm:py-3 tv-md:py-4 text-sm tv-sm:text-base tv-md:text-lg border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+        </div>
+       </div>
+       <div class="grid mobile-grid tablet-grid grid-cols-1 md:grid-cols-2 gap-4 tv-sm:gap-6">
+        <div><label for="partida" class="block text-xs tv-sm:text-sm tv-md:text-base font-medium text-gray-700 mb-2">Partida</label> <input type="text" id="partida" name="partida" required class="focusable w-full px-3 tv-sm:px-4 py-2 tv-sm:py-3 tv-md:py-4 text-sm tv-sm:text-base tv-md:text-lg border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+        </div>
+        <div><label for="destino" class="block text-xs tv-sm:text-sm tv-md:text-base font-medium text-gray-700 mb-2">Destino</label> <input type="text" id="destino" name="destino" required class="focusable w-full px-3 tv-sm:px-4 py-2 tv-sm:py-3 tv-md:py-4 text-sm tv-sm:text-base tv-md:text-lg border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+        </div>
+       </div>
+       <div class="grid mobile-grid tablet-grid grid-cols-1 md:grid-cols-2 gap-4 tv-sm:gap-6">
+        <div><label for="dataDemanda" class="block text-xs tv-sm:text-sm tv-md:text-base font-medium text-gray-700 mb-2">Data da Demanda</label> <input type="date" id="dataDemanda" name="dataDemanda" required class="focusable w-full px-3 tv-sm:px-4 py-2 tv-sm:py-3 tv-md:py-4 text-sm tv-sm:text-base tv-md:text-lg border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+        </div>
+        <div><label for="horario" class="block text-xs tv-sm:text-sm tv-md:text-base font-medium text-gray-700 mb-2">Horário</label> <input type="time" id="horario" name="horario" required class="focusable w-full px-3 tv-sm:px-4 py-2 tv-sm:py-3 tv-md:py-4 text-sm tv-sm:text-base tv-md:text-lg border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+        </div>
+       </div>
+       <div class="grid mobile-grid grid-cols-1 md:grid-cols-3 gap-4 tv-sm:gap-6">
+        <div><label for="numeroSei" class="block text-xs tv-sm:text-sm tv-md:text-base font-medium text-gray-700 mb-2">Nº SEI</label> <input type="text" id="numeroSei" name="numeroSei" placeholder="0000000-00.0000.0.00.0000" class="focusable w-full px-3 tv-sm:px-4 py-2 tv-sm:py-3 tv-md:py-4 text-sm tv-sm:text-base tv-md:text-lg border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+        </div>
+        <div><label for="placaVeiculo" class="block text-xs tv-sm:text-sm tv-md:text-base font-medium text-gray-700 mb-2">Placa do Veículo</label> <input type="text" id="placaVeiculo" name="placaVeiculo" placeholder="ABC-1234" class="focusable w-full px-3 tv-sm:px-4 py-2 tv-sm:py-3 tv-md:py-4 text-sm tv-sm:text-base tv-md:text-lg border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+        </div>
+        <div><label for="nomeMotorista" class="block text-xs tv-sm:text-sm tv-md:text-base font-medium text-gray-700 mb-2">Nome do Motorista</label> <select id="nomeMotorista" name="nomeMotorista" class="focusable w-full px-3 tv-sm:px-4 py-2 tv-sm:py-3 tv-md:py-4 text-sm tv-sm:text-base tv-md:text-lg border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary"> <option value="">Selecione um motorista</option> </select>
+        </div>
+       </div>
+       <div><label for="observacoes" class="block text-xs tv-sm:text-sm tv-md:text-base font-medium text-gray-700 mb-2">Observações</label> <textarea id="observacoes" name="observacoes" rows="3" tv-sm:rows="4" class="focusable w-full px-3 tv-sm:px-4 py-2 tv-sm:py-3 tv-md:py-4 text-sm tv-sm:text-base tv-md:text-lg border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary" placeholder="Informações adicionais sobre a demanda..."></textarea>
+       </div>
+       <div class="flex flex-col sm:flex-row justify-end space-y-2 sm:space-y-0 sm:space-x-4"><button type="button" onclick="limparFormulario()" class="focusable tv-button px-4 tv-sm:px-6 tv-md:px-8 py-2 tv-sm:py-3 tv-md:py-4 text-sm tv-sm:text-base tv-md:text-lg border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary">
+         <svg class="w-4 h-4 inline mr-2" fill="currentColor" viewbox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+         </svg> Limpar </button> <button type="submit" class="focusable tv-button px-4 tv-sm:px-6 tv-md:px-8 py-2 tv-sm:py-3 tv-md:py-4 text-sm tv-sm:text-base tv-md:text-lg bg-primary text-white rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-primary">
+         <svg class="w-4 h-4 inline mr-2" fill="currentColor" viewbox="0 0 24 24"><path d="M5 13l4 4L19 7" />
+         </svg> Cadastrar Demanda </button>
+       </div>
+      </form>
+     </div>
+    </div><div id="motoristas-content" class="tab-content hidden">
+     <div class="grid grid-cols-1 lg:grid-cols-2 gap-8"><div class="bg-white rounded-lg card-shadow p-8">
+       <h2 class="text-2xl font-bold text-gray-900 mb-6">Cadastrar Motorista</h2>
+       <form id="motoristaForm" class="space-y-6">
+        <div><label for="nomeMotoristaForm" class="block text-sm font-medium text-gray-700 mb-2">Nome Completo</label> <input type="text" id="nomeMotoristaForm" name="nomeMotoristaForm" required class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+        </div>
+        <div><label for="fotoMotorista" class="block text-sm font-medium text-gray-700 mb-2">Foto do Motorista</label>
+         <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md">
+          <div class="space-y-1 text-center">
+           <div id="previewContainer" class="hidden"><img id="previewImage" class="mx-auto h-32 w-32 rounded-full object-cover" src="" alt="Preview">
+           </div>
+           <div id="uploadPlaceholder">
+            <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewbox="0 0 48 48"><path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <div class="flex text-sm text-gray-600"><label for="fotoMotorista" class="relative cursor-pointer bg-white rounded-md font-medium text-primary hover:text-indigo-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-primary"> <span>Carregar uma foto</span> <input id="fotoMotorista" name="fotoMotorista" type="file" accept="image/*" class="sr-only"> </label>
+             <p class="pl-1">ou arrastar e soltar</p>
+            </div>
+            <p class="text-xs text-gray-500">PNG, JPG, GIF até 10MB</p>
+           </div>
+          </div>
+         </div>
+        </div>
+        <div class="flex justify-end space-x-4"><button type="button" onclick="limparFormularioMotorista()" class="px-6 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary"> Limpar </button> <button type="submit" class="px-6 py-2 bg-primary text-white rounded-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-primary"> Cadastrar Motorista </button>
+        </div>
+       </form>
+      </div><div class="bg-white rounded-lg card-shadow p-8">
+       <h3 class="text-lg font-medium text-gray-900 mb-4">Motoristas Cadastrados</h3>
+       <div id="listaMotoristas" class="space-y-4">
+        <p class="text-gray-500 text-center py-8">Nenhum motorista cadastrado ainda</p>
+       </div>
+      </div>
+     </div>
+    </div><div id="timeline-content" class="tab-content hidden">
+     <div class="bg-white rounded-lg card-shadow p-6">
+      <div class="flex justify-between items-center mb-6">
+       <h2 class="text-2xl font-bold text-gray-900">Timeline de Demandas</h2>
+       <div class="flex items-center space-x-2">
+        <div class="w-3 h-3 bg-success rounded-full status-indicator"></div><span class="text-sm text-gray-600">Atualização em tempo real</span>
+       </div>
+      </div>
+      <div id="timelineContainer" class="space-y-6">
+       <p class="text-gray-500 text-center py-8">Nenhuma demanda cadastrada</p>
+      </div>
+     </div>
+    </div><div id="calendario-content" class="tab-content hidden">
+     <div class="bg-white rounded-lg card-shadow overflow-hidden">
+      <div class="bg-gradient-to-r from-slate-700 via-gray-800 to-slate-900 px-4 tv-sm:px-6 tv-md:px-8 py-4 tv-sm:py-6 tv-md:py-8">
+       <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between space-y-2 sm:space-y-0">
+        <div>
+         <h2 class="text-lg tv-sm:text-2xl tv-md:text-3xl tv-lg:text-4xl font-bold text-white tv-text-3xl">Calendário de Demandas</h2>
+         <p class="text-slate-300 mt-1 tv-sm:mt-2 text-sm tv-sm:text-base tv-md:text-lg tv-text-lg">Visualização mensal das demandas programadas</p>
+        </div>
         
-        <!-- KPI CARDS -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            
-            <div class="bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl p-6 shadow-xl shadow-blue-900/20 relative overflow-hidden transition-transform hover:-translate-y-1">
-                <div class="flex justify-between items-start z-10 relative">
-                    <div>
-                        <p class="text-blue-100/80 text-sm font-bold uppercase tracking-wider mb-1">Total Condutores</p>
-                        <h3 id="kpiTotal" class="text-4xl font-black text-white">-</h3>
-                        <p class="text-blue-200/70 text-xs font-medium mt-2">Base completa cobrada</p>
-                    </div>
-                    <div class="p-3 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20">
-                        <i data-lucide="users" class="text-white w-6 h-6"></i>
-                    </div>
-                </div>
-                <div class="absolute -bottom-6 -right-6 w-32 h-32 bg-white/5 rounded-full blur-2xl"></div>
-            </div>
-
-            <div class="bg-gradient-to-br from-emerald-500 to-teal-600 rounded-2xl p-6 shadow-xl shadow-emerald-900/20 relative overflow-hidden transition-transform hover:-translate-y-1">
-                <div class="flex justify-between items-start z-10 relative">
-                    <div>
-                        <p class="text-emerald-100/80 text-sm font-bold uppercase tracking-wider mb-1">Concluídos</p>
-                        <h3 id="kpiCompleted" class="text-4xl font-black text-white">-</h3>
-                        <p class="text-emerald-100 text-xs font-bold mt-2 bg-white/20 w-fit px-2.5 py-1 rounded-lg backdrop-blur-sm">Verificado Hoje</p>
-                    </div>
-                    <div class="p-3 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20">
-                        <i data-lucide="check-circle-2" class="text-white w-6 h-6"></i>
-                    </div>
-                </div>
-            </div>
-
-            <div class="bg-gradient-to-br from-rose-500 to-orange-600 rounded-2xl p-6 shadow-xl shadow-rose-900/20 relative overflow-hidden transition-transform hover:-translate-y-1">
-                <div class="flex justify-between items-start z-10 relative">
-                    <div>
-                        <p class="text-rose-100/80 text-sm font-bold uppercase tracking-wider mb-1">Pendentes</p>
-                        <h3 id="kpiPending" class="text-4xl font-black text-white">-</h3>
-                        <p class="text-rose-100 text-xs font-bold mt-2 bg-white/20 w-fit px-2.5 py-1 rounded-lg backdrop-blur-sm">Ação Necessária</p>
-                    </div>
-                    <div class="p-3 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20">
-                        <i data-lucide="alert-circle" class="text-white w-6 h-6"></i>
-                    </div>
-                </div>
-            </div>
-
-            <div class="bg-gradient-to-br from-purple-600 to-pink-600 rounded-2xl p-6 shadow-xl shadow-purple-900/20 relative overflow-hidden transition-transform hover:-translate-y-1">
-                <div class="flex justify-between items-start z-10 relative">
-                    <div>
-                        <p class="text-purple-100/80 text-sm font-bold uppercase tracking-wider mb-1">Adesão</p>
-                        <h3 id="kpiRate" class="text-4xl font-black text-white">-%</h3>
-                    </div>
-                    <div class="p-3 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20">
-                        <i data-lucide="trending-up" class="text-white w-6 h-6"></i>
-                    </div>
-                </div>
-                <div class="w-full bg-white/20 h-2.5 rounded-full mt-5 overflow-hidden backdrop-blur-sm">
-                    <div id="kpiProgressBar" class="h-full rounded-full bg-white shadow-[0_0_10px_rgba(255,255,255,0.5)] transition-all duration-1000" style="width: 0%"></div>
-                </div>
-            </div>
+        <div class="flex flex-wrap items-center gap-2 sm:gap-4">
+         <button id="btnShareCalendar" onclick="compartilharCalendario()" class="focusable px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg transition-colors flex items-center shadow-md border border-indigo-400">
+          <svg class="w-4 h-4 sm:mr-2" fill="currentColor" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92c0-1.61-1.31-2.92-2.92-2.92z"/></svg>
+          <span class="hidden sm:inline font-medium">Compartilhar</span>
+         </button>
+         
+         <div class="flex items-center space-x-2 bg-slate-800 rounded-lg p-1">
+          <button onclick="navegarMes(-1)" class="focusable px-2 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-md transition-colors">
+            <svg class="w-5 h-5" fill="currentColor" viewbox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z" /></svg>
+          </button>
+          <div class="text-center min-w-[120px]">
+           <h3 id="mesAnoAtual" class="text-white font-bold text-sm sm:text-base"></h3>
+          </div>
+          <button onclick="navegarMes(1)" class="focusable px-2 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-md transition-colors">
+            <svg class="w-5 h-5" fill="currentColor" viewbox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" /></svg>
+          </button>
+         </div>
         </div>
-
-        <!-- CHARTS SECTION -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div class="bg-slate-800/50 backdrop-blur-sm rounded-2xl border border-slate-700/50 p-6 flex flex-col shadow-lg lg:col-span-1 anim-scale-in">
-                <h3 class="text-base font-bold text-slate-100 mb-6 flex items-center gap-2">Visão Geral do Dia</h3>
-                <div class="h-64 flex-1 relative">
-                    <canvas id="pieChart"></canvas>
-                </div>
-            </div>
-
-            <div class="bg-slate-800/50 backdrop-blur-sm rounded-2xl border border-slate-700/50 p-6 shadow-lg lg:col-span-2 anim-slide-up">
-                <h3 class="text-base font-bold text-slate-100 mb-6 flex items-center gap-2">Acompanhamento Faltosos (Top 8)</h3>
-                <div class="h-64 relative">
-                    <canvas id="barChart"></canvas>
-                </div>
-            </div>
+       </div>
+      </div>
+      <div class="p-3 tv-sm:p-6 tv-md:p-8 bg-gradient-to-br from-slate-50 via-gray-50 to-slate-100 h-full">
+       <div class="bg-white rounded-xl shadow-lg overflow-hidden"><div class="grid grid-cols-7 bg-gradient-to-r from-slate-600 via-gray-700 to-slate-800">
+         <div class="p-3 tv-sm:p-4 text-center text-white font-bold text-sm tv-sm:text-base border-r border-white border-opacity-20">
+          Dom
+         </div>
+         <div class="p-3 tv-sm:p-4 text-center text-white font-bold text-sm tv-sm:text-base border-r border-white border-opacity-20">
+          Seg
+         </div>
+         <div class="p-3 tv-sm:p-4 text-center text-white font-bold text-sm tv-sm:text-base border-r border-white border-opacity-20">
+          Ter
+         </div>
+         <div class="p-3 tv-sm:p-4 text-center text-white font-bold text-sm tv-sm:text-base border-r border-white border-opacity-20">
+          Qua
+         </div>
+         <div class="p-3 tv-sm:p-4 text-center text-white font-bold text-sm tv-sm:text-base border-r border-white border-opacity-20">
+          Qui
+         </div>
+         <div class="p-3 tv-sm:p-4 text-center text-white font-bold text-sm tv-sm:text-base border-r border-white border-opacity-20">
+          Sex
+         </div>
+         <div class="p-3 tv-sm:p-4 text-center text-white font-bold text-sm tv-sm:text-base">
+          Sáb
+         </div>
+        </div><div id="calendarioGrid" class="grid grid-cols-7 divide-x divide-y divide-gray-200"></div>
+       </div><div class="mt-6 bg-white rounded-lg p-4 shadow-md">
+        <h4 class="text-lg font-bold text-gray-900 mb-3">Legenda</h4>
+        <div class="flex flex-wrap gap-4">
+         <div class="flex items-center space-x-2">
+          <div class="w-4 h-4 bg-blue-500 rounded-full"></div><span class="text-sm text-gray-700">Demandas Programadas</span>
+         </div>
+         <div class="flex items-center space-x-2">
+          <div class="w-4 h-4 bg-green-500 rounded-full"></div><span class="text-sm text-gray-700">Semana Atual</span>
+         </div>
+         <div class="flex items-center space-x-2">
+          <div class="w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center">
+           <svg class="w-3 h-3 text-gray-600" fill="currentColor" viewbox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+           </svg>
+          </div><span class="text-sm text-gray-700">Motorista Designado</span>
+         </div>
+         <div class="flex items-center space-x-2">
+          <div class="px-2 py-0.5 border-2 border-green-300 bg-green-50 text-green-600 text-xs font-bold rounded">Disponível</div><span class="text-sm text-gray-700">Dias Livres para Agendamento</span>
+         </div>
         </div>
+       </div>
+      </div>
+     </div>
+    </div><div id="escala-content" class="tab-content hidden">
+     <div class="bg-white rounded-lg card-shadow overflow-hidden">
+      <div class="bg-gradient-to-r from-slate-700 via-gray-800 to-slate-900 px-4 tv-sm:px-6 tv-md:px-8 py-4 tv-sm:py-6 tv-md:py-8">
+       <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between space-y-2 sm:space-y-0">
+        <div>
+         <h2 class="text-lg tv-sm:text-2xl tv-md:text-3xl tv-lg:text-4xl font-bold text-white tv-text-3xl">Escala de Horários - Demandas de Transporte</h2>
+         <p class="text-slate-300 mt-1 tv-sm:mt-2 text-sm tv-sm:text-base tv-md:text-lg tv-text-lg">Painel de controle em tempo real</p>
+        </div>
+        <div class="flex items-center space-x-2">
+         <div class="w-2 h-2 tv-sm:w-3 tv-sm:h-3 bg-emerald-400 rounded-full animate-pulse"></div><span class="text-slate-300 text-xs tv-sm:text-sm tv-md:text-base font-medium">Sistema Ativo</span>
+        </div>
+       </div>
+      </div>
+      <div class="p-3 tv-sm:p-6 tv-md:p-8 bg-gradient-to-br from-slate-50 via-gray-50 to-slate-100">
+       <div class="mobile-scroll overflow-x-auto rounded-xl shadow-lg">
+        <table class="min-w-full bg-white rounded-xl overflow-hidden">
+         <thead>
+          <tr class="bg-gradient-to-r from-slate-600 via-gray-700 to-slate-800">
+           <th class="px-3 tv-sm:px-4 tv-md:px-6 py-3 tv-sm:py-4 tv-md:py-5 text-left text-xs tv-sm:text-sm tv-md:text-base font-bold text-white uppercase tracking-wider border-r border-white border-opacity-20">
+            <div class="flex items-center space-x-1 tv-sm:space-x-2">
+             <svg class="w-3 h-3 tv-sm:w-4 tv-sm:h-4 tv-md:w-5 tv-md:h-5" fill="currentColor" viewbox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+             </svg><span class="hidden sm:inline">Data/Hora</span> <span class="sm:hidden">
+              <svg class="w-4 h-4" fill="currentColor" viewbox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+              </svg></span>
+            </div></th>
+           <th class="px-3 tv-sm:px-4 tv-md:px-6 py-3 tv-sm:py-4 tv-md:py-5 text-left text-xs tv-sm:text-sm tv-md:text-base font-bold text-white uppercase tracking-wider border-r border-white border-opacity-20">
+            <div class="flex items-center space-x-1 tv-sm:space-x-2">
+             <svg class="w-3 h-3 tv-sm:w-4 tv-sm:h-4 tv-md:w-5 tv-md:h-5" fill="currentColor" viewbox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+             </svg><span class="hidden sm:inline">Código</span> <span class="sm:hidden">
+              <svg class="w-4 h-4" fill="currentColor" viewbox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg></span>
+            </div></th>
+           <th class="px-3 tv-sm:px-4 tv-md:px-6 py-3 tv-sm:py-4 tv-md:py-5 text-left text-xs tv-sm:text-sm tv-md:text-base font-bold text-white uppercase tracking-wider border-r border-white border-opacity-20">
+            <div class="flex items-center space-x-1 tv-sm:space-x-2">
+             <svg class="w-3 h-3 tv-sm:w-4 tv-sm:h-4 tv-md:w-5 tv-md:h-5" fill="currentColor" viewbox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+             </svg><span class="hidden sm:inline">Destino</span> <span class="sm:hidden">
+              <svg class="w-4 h-4" fill="currentColor" viewbox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+              </svg></span>
+            </div></th>
+           <th class="px-3 tv-sm:px-4 tv-md:px-6 py-3 tv-sm:py-4 tv-md:py-5 text-left text-xs tv-sm:text-sm tv-md:text-base font-bold text-white uppercase tracking-wider border-r border-white border-opacity-20 hidden md:table-cell">
+            <div class="flex items-center space-x-1 tv-sm:space-x-2">
+             <svg class="w-3 h-3 tv-sm:w-4 tv-sm:h-4 tv-md:w-5 tv-md:h-5" fill="currentColor" viewbox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+             </svg><span>Solicitante</span>
+            </div></th>
+           <th class="px-3 tv-sm:px-4 tv-md:px-6 py-3 tv-sm:py-4 tv-md:py-5 text-left text-xs tv-sm:text-sm tv-md:text-base font-bold text-white uppercase tracking-wider border-r border-white border-opacity-20 hidden lg:table-cell">
+            <div class="flex items-center space-x-1 tv-sm:space-x-2">
+             <svg class="w-3 h-3 tv-sm:w-4 tv-sm:h-4 tv-md:w-5 tv-md:h-5" fill="currentColor" viewbox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" />
+             </svg><span>Nº SEI</span>
+            </div></th>
+           <th class="px-3 tv-sm:px-4 tv-md:px-6 py-3 tv-sm:py-4 tv-md:py-5 text-left text-xs tv-sm:text-sm tv-md:text-base font-bold text-white uppercase tracking-wider border-r border-white border-opacity-20 hidden lg:table-cell">
+            <div class="flex items-center space-x-1 tv-sm:space-x-2">
+             <svg class="w-3 h-3 tv-sm:w-4 tv-sm:h-4 tv-md:w-5 tv-md:h-5" fill="currentColor" viewbox="0 0 24 24"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.22.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z" />
+             </svg><span>Placa</span>
+            </div></th>
+           <th class="px-3 tv-sm:px-4 tv-md:px-6 py-3 tv-sm:py-4 tv-md:py-5 text-left text-xs tv-sm:text-sm tv-md:text-base font-bold text-white uppercase tracking-wider border-r border-white border-opacity-20">
+            <div class="flex items-center space-x-1 tv-sm:space-x-2">
+             <svg class="w-3 h-3 tv-sm:w-4 tv-sm:h-4 tv-md:w-5 tv-md:h-5" fill="currentColor" viewbox="0 0 24 24"><path d="M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM21 9V7L15 1H9V3H15V9H21ZM15 11H9C7.9 11 7 11.9 7 13V22H9V18H15V22H17V13C17 11.9 16.1 11 15 11Z" />
+             </svg><span class="hidden sm:inline">Motorista</span> <span class="sm:hidden">
+              <svg class="w-4 h-4" fill="currentColor" viewbox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+              </svg></span>
+            </div></th>
+           <th class="px-3 tv-sm:px-4 tv-md:px-6 py-3 tv-sm:py-4 tv-md:py-5 text-left text-xs tv-sm:text-sm tv-md:text-base font-bold text-white uppercase tracking-wider">
+            <div class="flex items-center space-x-1 tv-sm:space-x-2">
+             <svg class="w-3 h-3 tv-sm:w-4 tv-sm:h-4 tv-md:w-5 tv-md:h-5" fill="currentColor" viewbox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
+             </svg><span class="hidden sm:inline">Ações</span> <span class="sm:hidden">
+              <svg class="w-4 h-4" fill="currentColor" viewbox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
+              </svg></span>
+            </div></th>
+          </tr>
+         </thead>
+         <tbody id="escalaTableBody" class="bg-white divide-y divide-gray-100">
+          <tr>
+           <td colspan="8" class="px-4 tv-sm:px-6 tv-md:px-8 py-8 tv-sm:py-12 text-center">
+            <div class="flex flex-col items-center space-y-2 tv-sm:space-y-3">
+             <div class="w-12 h-12 tv-sm:w-16 tv-sm:h-16 tv-md:w-20 tv-md:h-20 bg-gradient-to-br from-slate-500 to-gray-600 rounded-full flex items-center justify-center">
+              <svg class="w-6 h-6 tv-sm:w-8 tv-sm:h-8 tv-md:w-10 tv-md:h-10 text-white" fill="currentColor" viewbox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z" />
+              </svg>
+             </div>
+             <p class="text-gray-500 text-sm tv-sm:text-base tv-md:text-lg font-medium">Nenhuma demanda cadastrada</p>
+             <p class="text-gray-400 text-xs tv-sm:text-sm">Cadastre uma nova demanda para visualizar aqui</p>
+            </div></td>
+          </tr>
+         </tbody>
+        </table>
+       </div>
+      </div>
+     </div>
+    </div>
+   </main>
+  </div><div id="modalEdicao" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 hidden">
+   <div class="bg-white rounded-lg max-w-4xl w-full max-h-96 overflow-y-auto shadow-2xl">
+    <div class="bg-gradient-to-r from-slate-700 via-gray-800 to-slate-900 px-6 py-4 rounded-t-lg">
+     <div class="flex justify-between items-center">
+      <div class="flex items-center space-x-3">
+       <svg class="w-6 h-6 text-white" fill="currentColor" viewbox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
+       </svg>
+       <div>
+        <h3 class="text-xl font-bold text-white">Editar Demanda</h3>
+        <p class="text-slate-300 text-sm">Modifique os dados da demanda</p>
+       </div>
+      </div><button onclick="fecharModalEdicao()" class="text-slate-300 hover:text-white transition-colors">
+       <svg class="w-6 h-6" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" />
+       </svg></button>
+     </div>
+    </div>
+    <div class="p-6 bg-gradient-to-br from-slate-50 to-gray-50">
+     <form id="formEdicao" class="space-y-4"><input type="hidden" id="editId" name="editId">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+       <div><label for="editSolicitante" class="block text-sm font-medium text-gray-700 mb-2">Solicitante</label> <input type="text" id="editSolicitante" name="editSolicitante" required class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+       </div>
+       <div><label for="editSetor" class="block text-sm font-medium text-gray-700 mb-2">Setor</label> <input type="text" id="editSetor" name="editSetor" required class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+       </div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+       <div><label for="editPartida" class="block text-sm font-medium text-gray-700 mb-2">Partida</label> <input type="text" id="editPartida" name="editPartida" required class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+       </div>
+       <div><label for="editDestino" class="block text-sm font-medium text-gray-700 mb-2">Destino</label> <input type="text" id="editDestino" name="editDestino" required class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+       </div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+       <div><label for="editDataDemanda" class="block text-sm font-medium text-gray-700 mb-2">Data da Demanda</label> <input type="date" id="editDataDemanda" name="editDataDemanda" required class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+       </div>
+       <div><label for="editHorario" class="block text-sm font-medium text-gray-700 mb-2">Horário</label> <input type="time" id="editHorario" name="editHorario" required class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+       </div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+       <div><label for="editNumeroSei" class="block text-sm font-medium text-gray-700 mb-2">Nº SEI</label> <input type="text" id="editNumeroSei" name="editNumeroSei" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+       </div>
+       <div><label for="editPlacaVeiculo" class="block text-sm font-medium text-gray-700 mb-2">Placa do Veículo</label> <input type="text" id="editPlacaVeiculo" name="editPlacaVeiculo" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+       </div>
+       <div><label for="editNomeMotorista" class="block text-sm font-medium text-gray-700 mb-2">Nome do Motorista</label> <select id="editNomeMotorista" name="editNomeMotorista" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary"> <option value="">Selecione um motorista</option> </select>
+       </div>
+      </div>
+      <div><label for="editObservacoes" class="block text-sm font-medium text-gray-700 mb-2">Observações</label> <textarea id="editObservacoes" name="editObservacoes" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary"></textarea>
+      </div>
+     </form>
+    </div>
+    <div class="px-6 py-4 bg-gray-50 rounded-b-lg flex justify-end space-x-4 border-t"><button onclick="fecharModalEdicao()" class="px-6 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-colors font-medium">
+      <svg class="w-4 h-4 inline mr-2" fill="currentColor" viewbox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+      </svg> Cancelar </button> <button onclick="salvarEdicao()" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium">
+      <svg class="w-4 h-4 inline mr-2" fill="currentColor" viewbox="0 0 24 24"><path d="M5 13l4 4L19 7" />
+      </svg> Salvar Alterações </button>
+    </div>
+   </div>
+  </div>
+  <script>
+        // Configuração do Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyByll4JEy9rOjgkOWT4DCsKdJjmNVUosVI",
+            authDomain: "controle-de-estoque-65575.firebaseapp.com",
+            projectId: "controle-de-estoque-65575",
+            storageBucket: "controle-de-estoque-65575.firebasestorage.app",
+            messagingSenderId: ".",
+            appId: "1:.:web:61ec7900ba6c94370ee262",
+            measurementId: "G-ZY0FJG1Q34"
+        };
 
-        <!-- DATA TABLE SECTION -->
-        <div class="bg-slate-800/50 backdrop-blur-sm rounded-2xl border border-slate-700/50 shadow-lg overflow-hidden flex flex-col anim-slide-up" style="animation-delay: 0.3s;">
-            
-            <div class="p-6 border-b border-slate-700/50 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+        // Inicializar Firebase
+        firebase.initializeApp(firebaseConfig);
+        
+        // Inicializar o serviço de Banco de Dados (Firestore)
+        const db = firebase.firestore();
+
+        // Dados globais
+        let demandas = [];
+        let motoristas = [];
+        
+        // Variáveis do calendário
+        let mesAtual = new Date().getMonth();
+        let anoAtual = new Date().getFullYear();
+
+        // Listeners em tempo real do Firebase
+        db.collection('demandas').orderBy('dataCadastro', 'desc')
+            .onSnapshot((querySnapshot) => {
+                demandas = []; 
+                querySnapshot.forEach((doc) => {
+                    const demanda = {
+                        ...doc.data(),
+                        id: doc.id 
+                    };
+                    demandas.push(demanda);
+                });
                 
-                <div class="flex bg-slate-900/50 p-1.5 rounded-xl border border-slate-700/50 overflow-x-auto w-full lg:w-auto" id="tabContainer">
-                    <button onclick="changeTab('todos')" id="tab-todos" class="px-5 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap bg-indigo-500 text-white shadow-md">Todos</button>
-                    <button onclick="changeTab('pendentes')" id="tab-pendentes" class="px-5 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap text-slate-400 hover:text-slate-200 hover:bg-slate-800">Pendentes</button>
-                    <button onclick="changeTab('concluidos')" id="tab-concluidos" class="px-5 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap text-slate-400 hover:text-slate-200 hover:bg-slate-800">Concluídos</button>
-                </div>
+                updateDashboard();
+                updateTimeline();
+                updateEscala();
+                updateCalendario();
+            }, (error) => {
+                console.error("Erro ao carregar demandas: ", error);
+            });
 
-                <div class="flex flex-col md:flex-row gap-3 w-full lg:w-auto">
-                    <div class="relative w-full md:w-64">
-                        <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4"></i>
-                        <input type="text" id="searchInput" placeholder="Buscar condutor, placa..." class="w-full pl-11 pr-4 py-2.5 bg-slate-900/50 border border-slate-700/80 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-slate-100 placeholder:text-slate-500" oninput="handleSearch()">
-                    </div>
-
-                    <div class="flex gap-2 w-full md:w-auto">
-                        <button onclick="exportToWhatsApp()" class="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-2.5 bg-[#25D366] hover:bg-[#128C7E] text-white rounded-xl shadow-lg shadow-[#25D366]/20 transition-all hover:-translate-y-0.5" title="Partilhar no WhatsApp">
-                            <i data-lucide="message-circle" class="w-5 h-5"></i>
-                            <span class="md:hidden lg:inline text-sm font-bold">WhatsApp</span>
-                        </button>
-                        <button onclick="exportToHTML()" class="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-lg shadow-blue-600/20 transition-all hover:-translate-y-0.5" title="Descarregar Relatório HTML">
-                            <i data-lucide="download" class="w-5 h-5"></i>
-                            <span class="md:hidden lg:inline text-sm font-bold">Relatório</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse min-w-[800px]">
-                    <thead>
-                        <tr class="bg-slate-900/30 text-xs uppercase tracking-wider text-slate-400 font-bold border-b border-slate-700/50">
-                            <th class="px-6 py-5">Status do Dia</th>
-                            <th class="px-6 py-5">Condutor</th>
-                            <th class="px-6 py-5">Lotação</th>
-                            <th class="px-6 py-5">Placa do Veículo</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tableBody" class="divide-y divide-slate-700/30">
-                        <!-- Renderizado via JS -->
-                    </tbody>
-                </table>
-            </div>
-            
-            <div class="bg-slate-900/50 px-6 py-4 flex justify-between items-center text-xs font-bold text-slate-400">
-                <span id="tableCountText">A mostrar 0 registo(s)</span>
-            </div>
-        </div>
-    </main>
-
-    <script>
-        // Inicializar ícones Lucide
-        lucide.createIcons();
-
-        // Dados Base
-        const baseDrivers = [
-            { nome: "Matheus lima santos", email: "Matheuslimasatos903@gmail.com", lotacao: "Anil", placa: "TSAOD73", status: "Ativo" },
-            { nome: "Nagib Rachid Trabulsi sobrinho", email: "nagibtrabulsi4@gmail.com", lotacao: "Concelho tutelar COHAB/Cohatrac", placa: "ROQ-1G69", status: "Ativo" },
-            { nome: "Cristiano Da Cruz Guimaraes", email: "chrisgold12@hotmail.com", lotacao: "Semcas", placa: "TRZ9J53", status: "Ativo" },
-            { nome: "Daffnem Silva Araújo", email: "Daffne10mem@gmail.com", lotacao: "SEMCAS", placa: "TRZ9H53", status: "Ativo" },
-            { nome: "Maria Zilda Alves da Rocha", email: "mariarocha6475@gmail.com", lotacao: "Plantonista", placa: "-", status: "Inativo" },
-            { nome: "Paulo Carlos Pinheiro", email: "pcarlospinheiro@gmail.com", lotacao: "CT são Francisco", placa: "TRZ9F43", status: "Ativo" },
-            { nome: "ANTÔNIO JOSÉ ABREU MELO JÚNIOR", email: "josejunior94@hotmail.com", lotacao: "CRAS SÃO RAIMUNDO/PROCAD", placa: "TSA 0B13", status: "Ativo" },
-            { nome: "Alípio Carvalho Silva", email: "alipio.carvalho22@gmail.com", lotacao: "CT ANIL BEQUIMÃO", placa: "PTY6B16", status: "Ativo" },
-            { nome: "Wilton João Campelo Bastos", email: "wiltonbastos857@gmail.com", lotacao: "CT Bacanga", placa: "TRZ9B93", status: "Ativo" },
-            { nome: "Halan Kelner Martins Torres de paula", email: "halankelnermartins@gmail.com", lotacao: "São Luís Maranhão", placa: "SHQ8I34", status: "Ativo" },
-            { nome: "Romulo Diniz Santos", email: "romulodsalc@gmail.com", lotacao: "semcas", placa: "TRZ9I03", status: "Ativo" },
-            { nome: "Lourival Amorim de Jesus Junior", email: "Amorimlourival4@gmail.com", lotacao: "CT BACANGA", placa: "TRZ9B93", status: "Ativo" },
-            { nome: "Reginaldo costa de Sousa", email: "elletroshop98@gmail.com", lotacao: "Rua 4 casa 52 cruzeiro do anil", placa: "TRZ9B93", status: "Ativo" },
-            { nome: "Paulo Rodolfo Abreu de Sousa", email: "paulo88ras@gmail.com", lotacao: "Cras Janaína", placa: "-", status: "Inativo" },
-            { nome: "Alessandro ferreira silva", email: "alezinhoavlis33@gmail.com", lotacao: "Sencas", placa: "TSA0D43", status: "Ativo" },
-            { nome: "José Joel Melo Melo", email: "josejoelmelo9@gmail.com", lotacao: "Semcas", placa: "-", status: "Inativo" },
-            { nome: "Carlos Cezar de Araújo Silva", email: "cezarcarlos1961@gmail.com", lotacao: "SEMCAS", placa: "-", status: "Inativo" },
-            { nome: "José de Ribamar Silva de Melo", email: "jrsilvademelo2013@gmail.com", lotacao: "CRAS BEQUIMÃO", placa: "TRZ-9E83", status: "Ativo" },
-            { nome: "Moises Pontes", email: "moises.pontes.28@hotmail.com", lotacao: "Cras Liberdade", placa: "TRZ9F53", status: "Ativo" },
-            { nome: "Erlison frança alencar", email: "erlisonfranca142411alencar@gmail.com", lotacao: "Conselho tutelar Coroadinho João", placa: "TRZ 9F73", status: "Ativo" },
-            { nome: "waldemar", email: "hoyer288@hotmail.com", lotacao: "semcas", placa: "TRZ9H43", status: "Ativo" },
-            { nome: "Carlos Rubem dos Reis Lago", email: "carlos.rubem@hotmail.com", lotacao: "Cras cohab", placa: "TRZ9I33", status: "Ativo" },
-            { nome: "José Henrique", email: "pinheirojosehenrique272@gmaililil.com", lotacao: "CT cidade operaria", placa: "RTZ9F33", status: "Ativo" },
-            { nome: "Francisco", email: "carlos11@gmail.com", lotacao: "Semcas", placa: "TRZ9I33", status: "Ativo" },
-            { nome: "Italo Eugênio Silva Mesquita", email: "italoemesquita@gmail.com", lotacao: "São Luís", placa: "SMQ5G29", status: "Ativo" },
-            { nome: "Christian Ronney", email: "christianronney2019@gmail.com", lotacao: "Ct São Raimundo", placa: "TSA0C53", status: "Ativo" },
-            { nome: "Josemir belo pereira", email: "josemir@48gmail.com", lotacao: "semcas", placa: "-", status: "Inativo" },
-            { nome: "Arthur", email: "arthurecoba@gmail.com", lotacao: "Semcas", placa: "-", status: "Inativo" },
-            { nome: "Luis Carlos Dos Santos Silva Filho", email: "Luispatata472@gmail.com", lotacao: "Semcas", placa: "TSA0C53", status: "Ativo" },
-            { nome: "THIAGO VICTOR DOS SANTOS CRUZ", email: "thiagovsc1985@gmail.com", lotacao: "CRAS CIDADE OLÍMPICA", placa: "-", status: "Inativo" },
-            { nome: "Elyenildo de Jesus Moreira dos Santos", email: "elyensantos@gmail.com", lotacao: "Semcas", placa: "-", status: "Inativo" },
-            { nome: "ALEXSANDRO RIBEIRO SILVA", email: "alexrsilva84@gmail.com", lotacao: "BUSCA ATIVA", placa: "TRZ9F23", status: "Ativo" },
-            { nome: "Josivaldo", email: "josivaldo10@gmail.com", lotacao: "CRAS BACANGA", placa: "TRZ9I63", status: "Ativo" },
-            { nome: "Fábio Rogério Diniz Abreu", email: "fabio.abreu.2205@gmail.com", lotacao: "Setor de Transporte", placa: "-", status: "Inativo" },
-            { nome: "Jose almir gaspar", email: "josegaspar0809@gmail.com", lotacao: "Semcas", placa: "TRZ9J53", status: "Ativo" },
-            { nome: "Jose Antonio Gomes de Brito", email: "Josebritogomes099@gmail.com", lotacao: "CT SÃO FRANCISCO", placa: "TRZ9F43", status: "Ativo" },
-            { nome: "JAILSON SOARES DE SOUSA", email: "jailson31soares@gmail.com", lotacao: "ABRIGO POP RUA COHAB", placa: "TRZ-9D53", status: "Ativo" },
-            { nome: "Maycon", email: "mayconjohn22@gmail.com", lotacao: "Cras Bairro de Fátima", placa: "TSA0B53", status: "Ativo" },
-            { nome: "MARCIO DAVID RODRIGUES DA SILVA", email: "djmarciodavidslz@gmail.com", lotacao: "transporte", placa: "-", status: "Inativo" },
-            { nome: "Danielson dos santos oliveira", email: "danielsonso25@gmail.com", lotacao: "CT zona rural", placa: "TSA-0D03", status: "Ativo" },
-            { nome: "Geison Alberto de Sá torres", email: "geisonalberto2021@gmail.com", lotacao: "CRAS coroadinho", placa: "TRZ9G83", status: "Ativo" },
-            { nome: "Mauro Sérgio Nogueira de Marcelo", email: "mauroaikijujutsu010@gmail.com", lotacao: "SEMCAS SEDE", placa: "-", status: "Inativo" },
-            { nome: "Reginaldo costa de Sousa", email: "regierita52@gmail.com", lotacao: "Portal do paço 2", placa: "TRZ9B93", status: "Ativo" },
-            { nome: "Jose Antonio Aires Filho", email: "joseaires8580@gmail.com", lotacao: "Conselho Tutelar da Zona Rural", placa: "-", status: "Inativo" },
-            { nome: "Márcio Pestana", email: "luismarcio372@gmail.com", lotacao: "Cras são Francisco", placa: "TSA0C13", status: "Ativo" },
-            { nome: "Marcelo gama da silva", email: "marcelogdsilva28@gmail.com", lotacao: "semcas", placa: "-", status: "Inativo" },
-            { nome: "Josemberg Silva pinheiro", email: "josemberg.silva93@gmail.com", lotacao: "CT cidade operária", placa: "-", status: "Inativo" },
-            { nome: "Ronald Walt Canavieira Durans", email: "ronaldwalt10@gmail.com", lotacao: "CRAS CIDADE OPERÁRIA", placa: "TSA0A83", status: "Ativo" },
-            { nome: "Carlos Cezar de Araújo Silva", email: "CEZARCARLOS.1961@GMAIL.COM", lotacao: "SEMCAS", placa: "TRZ9I33", status: "Ativo" },
-            { nome: "Josemir Belo pereira", email: "josemirbelo48@gmail.com", lotacao: "SEMCAS", placa: "-", status: "Inativo" },
-            { nome: "José Henrique Andrade Pinheiro", email: "pinheirojosehenrique272@gmail.com", lotacao: "CT operaria", placa: "TRZ9F33", status: "Ativo" },
-            { nome: "Antonio Marcos Franca Castro", email: "marcosantonio356170@icloud.com", lotacao: "Semcas", placa: "RTZ9I93", status: "Ativo" },
-            { nome: "Luiz Augusto Matos Junior", email: "luizaugustomatos2013@gmail.com", lotacao: "CRAS CENTRO", placa: "TRZ-9H33", status: "Ativo" },
-            { nome: "Antonio Lucas Lima da Silva", email: "2alucaslima766@gmail.com", lotacao: "CRAS LIBERDADE", placa: "TSA0A73", status: "Ativo" },
-            { nome: "Erikles Cantanhede Pinto", email: "erikles_23@hotmail.com", lotacao: "SEMCAS", placa: "-", status: "Inativo" },
-            { nome: "Marcos da conceicao Souza", email: "gliceliamayara594@gmail.com", lotacao: "Abrigo R.i", placa: "RTZ9I93", status: "Ativo" },
-            { nome: "Yves costa da Silva", email: "yvessc02@gmail.com", lotacao: "CT CENTRO- ALEMANHA", placa: "-", status: "Inativo" },
-            { nome: "Manoel de Deus ferreira", email: "manoeldedeus2019@gmail.com", lotacao: "SEMCAS", placa: "-", status: "Inativo" },
-            { nome: "Leon Goncalves", email: "leongoncalves10@gmail.com", lotacao: "Plantão", placa: "-", status: "Inativo" },
-            { nome: "ENDREW FERNANDO BARBOSA RAPOSO", email: "endrewfernando9@gmail.com", lotacao: "Regional 4 e 5", placa: "SMV 0F43", status: "Ativo" },
-            { nome: "Antonia Romilda Evangelista", email: "romildaevangelista0@gmail.com", lotacao: "Ct Luizão", placa: "RTZ9G13", status: "Ativo" },
-            { nome: "Claudio Castro Lima", email: "limacastro15@gmail.com", lotacao: "CRAS coroadinho", placa: "TRZ9I43", status: "Ativo" },
-            { nome: "Edilson Ferreira Freire", email: "edilsonff81@gmail.com", lotacao: "ILpi", placa: "SNA-4E79", status: "Ativo" },
-            { nome: "Jomar Diniz Carvalho", email: "jomar.dc1961@gmail.com", lotacao: "Conselho Tutelar São Raimundo", placa: "-", status: "Inativo" },
-            { nome: "Breno Otávio", email: "breno.otavio2812@icloud.com", lotacao: "Cras anjo da guarda", placa: "TRZ9I73", status: "Ativo" },
-            { nome: "ADOLFO LIMA FREITAS", email: "djadolfofreitas@hotmail.com", lotacao: "Cat filipinho", placa: "-", status: "Inativo" }
-        ];
-
-        // Estado Global
-        let executionsToday = [];
-        let activeTab = 'todos';
-        let searchQuery = '';
-        let stats = { totalDrivers: 66, totalCompleted: 0, totalPending: 66, completionRate: 0 };
-        let pendingDrivers = [];
-        
-        let pieChart, barChart;
-
-        // Configurar a Data no Cabeçalho
-        const dateObj = new Date();
-        document.getElementById('currentDateHeader').innerText = dateObj.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'short' });
-
-        // Função de Notificação (Toast)
-        function showToast(message) {
-            const toast = document.getElementById('toast');
-            document.getElementById('toastMessage').innerText = message;
-            toast.classList.remove('hidden');
-            setTimeout(() => { toast.classList.add('hidden'); }, 3500);
-        }
-
-        // Função de Sincronização API
-        async function syncExecutions() {
-            const btnSync = document.getElementById('btnSync');
-            const syncIcon = document.getElementById('syncIcon');
-            const syncText = document.getElementById('syncText');
-            
-            // Estado de Loading
-            btnSync.disabled = true;
-            btnSync.classList.replace('bg-white', 'bg-slate-800');
-            btnSync.classList.replace('text-slate-900', 'text-slate-400');
-            syncIcon.classList.add('animate-spin');
-            syncText.innerText = 'A Sincronizar...';
-
-            try {
-                const response = await fetch('https://sheetdb.io/api/v1/5b8vtant90hve');
-                const data = await response.json();
-
-                const d = new Date();
-                const todayStr = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
-                const normalize = (str) => str ? str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() : "";
-
-                const executionsOfToday = data.filter(row => JSON.stringify(row).includes(todayStr));
-
-                executionsToday = baseDrivers.filter(driver => {
-                    return executionsOfToday.some(row => {
-                        const rowStr = normalize(JSON.stringify(row));
-                        const nameMatch = rowStr.includes(normalize(driver.nome));
-                        const plateMatch = driver.placa !== '-' && rowStr.includes(normalize(driver.placa).replace('-', ''));
-
-                        const isAntonio = normalize(driver.nome).includes("antonio jose abreu") && rowStr.includes("antonio abreu");
-                        const isReginaldo = normalize(driver.nome).includes("reginaldo costa") && rowStr.includes("reginaldo");
-                        const isRomulo = normalize(driver.nome).includes("romulo diniz") && rowStr.includes("romulo");
-                        const isAlmir = normalize(driver.nome).includes("jose almir") && rowStr.includes("jose almir");
-
-                        return nameMatch || plateMatch || isAntonio || isReginaldo || isRomulo || isAlmir;
-                    });
+        db.collection('motoristas').orderBy('nome', 'asc')
+            .onSnapshot((querySnapshot) => {
+                motoristas = [];
+                querySnapshot.forEach((doc) => {
+                    const motorista = {
+                        ...doc.data(),
+                        id: doc.id 
+                    };
+                    motoristas.push(motorista);
                 });
 
-                // Atualizar Data da Última Sync
-                const lastSyncEl = document.getElementById('lastSyncHeader');
-                lastSyncEl.innerText = `Atualizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
-                lastSyncEl.classList.remove('hidden');
+                updateListaMotoristas();
+                updateSelectMotoristas();
+                updateCalendario(); // Re-renderizar o calendário para atualizar as fotos
+            }, (error) => {
+                console.error("Erro ao carregar motoristas: ", error);
+            });
 
-                showToast("Sincronização concluída com sucesso!");
-                updateDashboard();
-
-            } catch (error) {
-                console.error("Erro API:", error);
-                showToast("Erro ao sincronizar. Verifique a ligação.");
-            } finally {
-                // Remover Loading
-                btnSync.disabled = false;
-                btnSync.classList.replace('bg-slate-800', 'bg-white');
-                btnSync.classList.replace('text-slate-400', 'text-slate-900');
-                syncIcon.classList.remove('animate-spin');
-                syncText.innerText = 'Sincronizar Dados';
-            }
+        // Auxiliares de data
+        function criarDataBrasilia(dataString) {
+            const [ano, mes, dia] = dataString.split('-');
+            return new Date(parseInt(ano), parseInt(mes) - 1, parseInt(dia));
         }
 
-        // Função para atualizar toda a interface
-        function updateDashboard() {
-            const executedNames = executionsToday.map(e => e.nome);
+        function formatarDataBrasil(dataString) {
+            return criarDataBrasilia(dataString).toLocaleDateString('pt-BR');
+        }
+
+        function formatarDataCompletaBrasil(dataString) {
+            return criarDataBrasilia(dataString).toLocaleDateString('pt-BR', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+        }
+
+        // Inicialização Principal
+        document.addEventListener('DOMContentLoaded', function() {
+            updateCurrentDate();
+            setInterval(updateCurrentDate, 60000); 
             
-            const completed = baseDrivers.filter(d => executedNames.includes(d.nome));
-            pendingDrivers = baseDrivers.filter(d => !executedNames.includes(d.nome));
-
-            stats.totalDrivers = baseDrivers.length;
-            stats.totalCompleted = completed.length;
-            stats.totalPending = pendingDrivers.length;
-            stats.completionRate = stats.totalDrivers > 0 ? Math.round((stats.totalCompleted / stats.totalDrivers) * 100) : 0;
-
-            // Update KPIs Text
-            document.getElementById('kpiTotal').innerText = stats.totalDrivers;
-            document.getElementById('kpiCompleted').innerText = stats.totalCompleted;
-            document.getElementById('kpiPending').innerText = stats.totalPending;
-            document.getElementById('kpiRate').innerText = `${stats.completionRate}%`;
-            document.getElementById('kpiProgressBar').style.width = `${stats.completionRate}%`;
-
-            // Update Tabs text
-            document.getElementById('tab-todos').innerText = `Todos (${stats.totalDrivers})`;
-            document.getElementById('tab-pendentes').innerText = `Pendentes (${stats.totalPending})`;
-            document.getElementById('tab-concluidos').innerText = `Concluídos (${stats.totalCompleted})`;
-
-            updateCharts();
-            renderTable();
-        }
-
-        // Função para os Gráficos (Chart.js)
-        function updateCharts() {
-            // Chart.js defaults para Dark Mode
-            Chart.defaults.color = '#94a3b8';
-            Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
+            const hoje = new Date().toISOString().split('T')[0];
+            const dataDemandaInput = document.getElementById('dataDemanda');
+            if(dataDemandaInput) {
+                dataDemandaInput.min = hoje;
+                dataDemandaInput.value = hoje;
+            }
             
-            // 1. Gráfico de Rosca (Pie)
-            const pieCtx = document.getElementById('pieChart').getContext('2d');
-            if(pieChart) pieChart.destroy();
-            pieChart = new Chart(pieCtx, {
-                type: 'doughnut',
-                data: {
-                    labels: ['Concluídos', 'Pendentes'],
-                    datasets: [{
-                        data: [stats.totalCompleted, stats.totalPending],
-                        backgroundColor: ['#10B981', '#F43F5E'],
-                        borderWidth: 0,
-                        hoverOffset: 4
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    cutout: '70%',
-                    plugins: {
-                        legend: { position: 'bottom', labels: { usePointStyle: true, padding: 20, font: { weight: 'bold' } } }
-                    },
-                    animation: { animateScale: true, animateRotate: true }
-                }
-            });
-
-            // 2. Gráfico de Barras (Top 8 Faltosos)
-            const top8 = pendingDrivers.slice(0, 8).map(d => {
-                const nomes = d.nome.split(' ');
-                return nomes[0] + (nomes.length > 1 ? ` ${nomes[nomes.length - 1]}` : '');
-            });
-            const top8Data = Array(top8.length).fill(1); // Todos valem 1
-
-            const barCtx = document.getElementById('barChart').getContext('2d');
-            if(barChart) barChart.destroy();
-            barChart = new Chart(barCtx, {
-                type: 'bar',
-                data: {
-                    labels: top8,
-                    datasets: [{
-                        label: 'Pendentes',
-                        data: top8Data,
-                        backgroundColor: '#F43F5E',
-                        borderRadius: 4
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    scales: {
-                        y: { beginAtZero: true, grid: { display: false }, ticks: { stepSize: 1, display: false } },
-                        x: { grid: { color: '#334155', drawBorder: false }, ticks: { font: { weight: 'bold', size: 10 } } }
-                    },
-                    plugins: { legend: { display: false } },
-                    animation: { y: { duration: 1000, easing: 'easeOutQuart' } }
-                }
-            });
-        }
-
-        // Lógica de Tabs e Busca
-        function changeTab(tab) {
-            activeTab = tab;
-            // Atualizar classes visuais das abas
-            const tabs = ['todos', 'pendentes', 'concluidos'];
-            tabs.forEach(t => {
-                const el = document.getElementById(`tab-${t}`);
-                if(t === tab) {
-                    el.className = `px-5 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap text-white shadow-md ${
-                        t === 'todos' ? 'bg-indigo-500' : t === 'pendentes' ? 'bg-rose-500' : 'bg-emerald-500'
-                    }`;
-                } else {
-                    el.className = "px-5 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap text-slate-400 hover:text-slate-200 hover:bg-slate-800";
-                }
-            });
-            renderTable();
-        }
-
-        function handleSearch() {
-            searchQuery = document.getElementById('searchInput').value.toLowerCase();
-            renderTable();
-        }
-
-        // Renderizar a Tabela
-        function renderTable() {
-            const tbody = document.getElementById('tableBody');
-            let filtered = baseDrivers;
-
-            // Filtro Tab
-            const executedNames = executionsToday.map(e => e.nome);
-            if(activeTab === 'pendentes') filtered = baseDrivers.filter(d => !executedNames.includes(d.nome));
-            if(activeTab === 'concluidos') filtered = baseDrivers.filter(d => executedNames.includes(d.nome));
-
-            // Filtro Busca
-            if(searchQuery) {
-                filtered = filtered.filter(d => 
-                    d.nome.toLowerCase().includes(searchQuery) || 
-                    d.lotacao.toLowerCase().includes(searchQuery) || 
-                    d.placa.toLowerCase().includes(searchQuery)
-                );
-            }
-
-            document.getElementById('tableCountText').innerText = `A mostrar ${filtered.length} registo(s)`;
-
-            if(filtered.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colSpan="4" class="px-6 py-16 text-center">
-                            <div class="flex flex-col items-center justify-center gap-3">
-                                <div class="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center mb-2">
-                                    <i data-lucide="shield-alert" class="text-slate-500 w-8 h-8"></i>
-                                </div>
-                                <p class="font-bold text-slate-300 text-lg">Nenhum resultado encontrado</p>
-                                <p class="text-slate-500 text-sm">Tente ajustar os filtros de pesquisa.</p>
-                            </div>
-                        </td>
-                    </tr>
-                `;
-                lucide.createIcons();
-                return;
-            }
-
-            let html = '';
-            filtered.forEach(driver => {
-                const isDoneToday = executedNames.includes(driver.nome);
-                const isInactive = driver.status === 'Inativo';
-
-                let statusHtml = '';
-                if(isDoneToday) {
-                    statusHtml = `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Concluído</span>`;
-                } else {
-                    statusHtml = `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30"><span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span> Pendente</span>`;
-                }
-
-                let inativoTag = isInactive ? `<span class="text-[10px] uppercase font-bold bg-slate-800 text-slate-400 px-2 py-0.5 rounded-md border border-slate-700 ml-2" title="Status Cadastral">Inativo</span>` : '';
+            initializePhotoUpload();
+            
+            // VERIFICA SE ESTÁ NO MODO "SOMENTE LEITURA" DO CALENDÁRIO
+            const urlParams = new URLSearchParams(window.location.search);
+            const isCalendarOnly = urlParams.get('view') === 'calendar_only';
+            
+            if (isCalendarOnly) {
+                // Esconder header, nav e ajustar main para tela cheia
+                document.getElementById('mainHeader').style.display = 'none';
+                document.getElementById('mainNav').style.display = 'none';
                 
-                let placaHtml = driver.placa !== '-' 
-                    ? `<span class="font-mono text-xs font-bold bg-slate-800 text-indigo-300 px-3 py-1.5 rounded-lg border border-indigo-500/30">${driver.placa}</span>` 
-                    : `<span class="text-slate-500 text-sm">-</span>`;
+                const main = document.getElementById('mainContainer');
+                main.classList.remove('py-4', 'tv-sm:py-6', 'tv-md:py-8');
+                main.classList.add('py-0', 'px-0');
+                
+                // Forçar aba do calendário visível
+                const contents = document.querySelectorAll('.tab-content');
+                contents.forEach(content => content.classList.add('hidden'));
+                document.getElementById('calendario-content').classList.remove('hidden');
+                
+                // Esconder o botão de compartilhar na versão que já é a compartilhada
+                document.getElementById('btnShareCalendar').style.display = 'none';
+            } else {
+                // Modo normal de uso interno
+                showTab('dashboard');
+            }
+        });
 
-                html += `
-                    <tr class="hover:bg-slate-800/30 transition-colors group">
-                        <td class="px-6 py-4 whitespace-nowrap">${statusHtml}</td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="flex items-center">
-                                <span class="font-bold text-slate-100">${driver.nome}</span>
-                                ${inativoTag}
+        function updateCurrentDate() {
+            const agora = new Date();
+            const opcoes = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            const el = document.getElementById('currentDate');
+            if(el) el.textContent = agora.toLocaleDateString('pt-BR', opcoes);
+        }
+
+        // Função de Compartilhar Calendário
+        function compartilharCalendario() {
+            const urlAtual = window.location.href.split('?')[0];
+            const urlCompartilhada = urlAtual + '?view=calendar_only';
+            
+            navigator.clipboard.writeText(urlCompartilhada).then(() => {
+                mostrarMensagem('Link do calendário copiado para a área de transferência!', 'success');
+            }).catch(err => {
+                console.error('Erro ao copiar link: ', err);
+                prompt("Copie o link abaixo para compartilhar (CTRL+C ou Copiar):", urlCompartilhada);
+            });
+        }
+
+        function showTab(tabName) {
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('view') === 'calendar_only') return; // Bloqueia troca de abas no modo público
+            
+            const contents = document.querySelectorAll('.tab-content');
+            contents.forEach(content => content.classList.add('hidden'));
+            
+            const buttons = document.querySelectorAll('.tab-button');
+            buttons.forEach(button => {
+                button.classList.remove('active', 'border-primary', 'text-primary');
+                button.classList.add('border-transparent', 'text-gray-500');
+            });
+            
+            const contentEl = document.getElementById(tabName + '-content');
+            if(contentEl) contentEl.classList.remove('hidden');
+            
+            const activeButton = document.getElementById('tab-' + tabName);
+            if(activeButton) {
+                activeButton.classList.add('active', 'border-primary', 'text-primary');
+                activeButton.classList.remove('border-transparent', 'text-gray-500');
+            }
+        }
+
+        // Cadastrar nova demanda
+        const formDemanda = document.getElementById('demandaForm');
+        if(formDemanda) {
+            formDemanda.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                const formData = new FormData(e.target);
+                const demanda = {
+                    solicitante: formData.get('solicitante'),
+                    setor: formData.get('setor'),
+                    partida: formData.get('partida'),
+                    destino: formData.get('destino'),
+                    dataDemanda: formData.get('dataDemanda'),
+                    horario: formData.get('horario'),
+                    numeroSei: formData.get('numeroSei'),
+                    placaVeiculo: formData.get('placaVeiculo'),
+                    nomeMotorista: formData.get('nomeMotorista'),
+                    observacoes: formData.get('observacoes'),
+                    status: 'Pendente',
+                    dataCadastro: new Date().toISOString()
+                };
+                
+                try {
+                    await db.collection('demandas').add(demanda);
+                    mostrarMensagem('Demanda cadastrada com sucesso!', 'success');
+                    limparFormulario();
+                } catch (error) {
+                    console.error("Erro ao cadastrar demanda: ", error);
+                    mostrarMensagem('Erro ao cadastrar demanda.', 'error');
+                }
+            });
+        }
+
+        function limparFormulario() {
+            const form = document.getElementById('demandaForm');
+            if(form) form.reset();
+            const hoje = new Date().toISOString().split('T')[0];
+            const inputData = document.getElementById('dataDemanda');
+            if(inputData) inputData.value = hoje;
+        }
+
+        function mostrarMensagem(texto, tipo) {
+            const cor = tipo === 'success' ? 'bg-green-500' : 'bg-red-500';
+            const mensagem = document.createElement('div');
+            mensagem.className = `fixed top-4 right-4 ${cor} text-white px-6 py-3 rounded-lg shadow-lg z-50 transform transition-all duration-300`;
+            mensagem.textContent = texto;
+            document.body.appendChild(mensagem);
+            
+            setTimeout(() => {
+                mensagem.style.transform = 'translateX(100%)';
+                setTimeout(() => mensagem.remove(), 300);
+            }, 3000);
+        }
+
+        function isDataNaSemanaAtual(data) {
+            const hoje = new Date();
+            const dataObj = criarDataBrasilia(data);
+            const inicioSemana = new Date(hoje);
+            inicioSemana.setDate(hoje.getDate() - hoje.getDay());
+            inicioSemana.setHours(0, 0, 0, 0);
+            
+            const fimSemana = new Date(inicioSemana);
+            fimSemana.setDate(inicioSemana.getDate() + 6);
+            fimSemana.setHours(23, 59, 59, 999);
+            
+            return dataObj >= inicioSemana && dataObj <= fimSemana;
+        }
+
+        function updateDashboard() {
+            const hoje = new Date().toISOString().split('T')[0];
+            const demandasHoje = demandas.filter(d => d.dataDemanda === hoje);
+            
+            const td = document.getElementById('totalDemandas');
+            if(td) td.textContent = demandasHoje.length;
+            
+            const c = document.getElementById('concluidas');
+            if(c) c.textContent = demandasHoje.filter(d => d.status === 'Concluída').length;
+            
+            const p = document.getElementById('pendentes');
+            if(p) p.textContent = demandasHoje.filter(d => d.status === 'Pendente').length;
+            
+            const th = document.getElementById('totalHistorico');
+            if (th) th.textContent = demandas.filter(d => d.status === 'Concluída').length;
+            
+            const container = document.getElementById('demandasRecentes');
+            if(!container) return;
+
+            if (demandas.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-8">Nenhuma demanda cadastrada ainda</p>';
+            } else {
+                const recentes = demandas.slice(-5).reverse();
+                container.innerHTML = recentes.map(demanda => {
+                    const motorista = motoristas.find(m => m.nome === demanda.nomeMotorista);
+                    const dataFormatada = formatarDataBrasil(demanda.dataDemanda);
+                    return `
+                    <div class="flex items-center justify-between p-4 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-lg shadow-lg text-white">
+                        <div class="flex-1">
+                            <div class="flex items-center space-x-3">
+                                <span class="text-sm font-medium text-white">${demanda.solicitante}</span>
+                                <span class="text-xs text-indigo-100">${demanda.setor}</span>
                             </div>
-                            <div class="text-xs font-medium text-slate-500 mt-1">${driver.email}</div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap"><span class="text-sm text-slate-300 font-medium">${driver.lotacao}</span></td>
-                        <td class="px-6 py-4 whitespace-nowrap">${placaHtml}</td>
-                    </tr>
+                            <div class="mt-1 text-sm text-indigo-100">${demanda.partida} → ${demanda.destino}</div>
+                            <div class="mt-1 text-xs text-indigo-200">${dataFormatada} às ${demanda.horario}</div>
+                            ${demanda.numeroSei ? `<div class="mt-1 text-xs text-indigo-200">SEI: ${demanda.numeroSei}</div>` : ''}
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="px-3 py-1 text-xs font-medium rounded-full bg-white bg-opacity-20 text-white border border-white border-opacity-30">
+                                ${demanda.status}
+                            </span>
+                        </div>
+                    </div>
+                `;}).join('');
+            }
+        }
+
+        // Função de envio para o WhatsApp
+        function compartilharWhatsApp(id) {
+            const demanda = demandas.find(d => d.id === id);
+            if (!demanda) {
+                mostrarMensagem('Demanda não encontrada!', 'error');
+                return;
+            }
+            
+            const dataFormatada = formatarDataBrasil(demanda.dataDemanda);
+            
+            let texto = `*🚖 NOVA DEMANDA DE TRANSPORTE*\n\n`;
+            texto += `*🗓️ Data:* ${dataFormatada} às ${demanda.horario}\n`;
+            texto += `*📍 Partida:* ${demanda.partida}\n`;
+            texto += `*🏁 Destino:* ${demanda.destino}\n\n`;
+            texto += `*👤 Solicitante:* ${demanda.solicitante}\n`;
+            texto += `*🏢 Setor:* ${demanda.setor}\n`;
+            
+            if (demanda.placaVeiculo) {
+                texto += `*🏷️ Placa:* ${demanda.placaVeiculo}\n`;
+            }
+            if (demanda.numeroSei) {
+                texto += `*📄 Nº SEI:* ${demanda.numeroSei}\n`;
+            }
+            if (demanda.observacoes) {
+                texto += `\n*⚠️ Observações:*\n${demanda.observacoes}\n`;
+            }
+            
+            const url = `https://wa.me/?text=${encodeURIComponent(texto)}`;
+            window.open(url, '_blank');
+        }
+
+        function updateTimeline() {
+            const demandasSemanaAtual = demandas.filter(demanda => 
+                isDataNaSemanaAtual(demanda.dataDemanda) && demanda.status !== 'Concluída'
+            );
+            
+            const demandasPorData = {};
+            demandasSemanaAtual.forEach(demanda => {
+                const data = demanda.dataDemanda;
+                if (!demandasPorData[data]) {
+                    demandasPorData[data] = [];
+                }
+                demandasPorData[data].push(demanda);
+            });
+            
+            const datasOrdenadas = Object.keys(demandasPorData).sort();
+            const container = document.getElementById('timelineContainer');
+            
+            if (datasOrdenadas.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-8">Nenhuma demanda cadastrada</p>';
+                return;
+            }
+            
+            let html = '';
+            let contador = 1;
+            
+            datasOrdenadas.forEach(data => {
+                const dataFormatada = formatarDataCompletaBrasil(data);
+                const demandasDoDia = demandasPorData[data].sort((a, b) => a.horario.localeCompare(b.horario));
+                
+                const demandasManha = demandasDoDia.filter(d => {
+                    const hora = parseInt(d.horario.split(':')[0]);
+                    return hora >= 6 && hora < 12;
+                });
+                
+                const demandasTarde = demandasDoDia.filter(d => {
+                    const hora = parseInt(d.horario.split(':')[0]);
+                    return hora >= 12 && hora < 18;
+                });
+                
+                const demandasNoite = demandasDoDia.filter(d => {
+                    const hora = parseInt(d.horario.split(':')[0]);
+                    return hora >= 18 || hora < 6;
+                });
+                
+                html += `
+                    <div class="mb-8">
+                        <div class="flex items-center mb-6 p-4 bg-gradient-to-r from-slate-600 to-gray-700 rounded-lg">
+                            <div class="flex items-center space-x-3">
+                                <svg class="h-8 w-8 text-white" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z"/>
+                                </svg>
+                                <h3 class="text-2xl font-bold text-white">${dataFormatada}</h3>
+                            </div>
+                            <div class="ml-4 px-4 py-2 bg-white bg-opacity-20 text-white rounded-full text-sm font-medium">
+                                ${demandasDoDia.length} demanda${demandasDoDia.length !== 1 ? 's' : ''}
+                            </div>
+                        </div>
                 `;
-            });
-
-            tbody.innerHTML = html;
-            lucide.createIcons();
-        }
-
-        // --- FUNÇÕES DE EXPORTAÇÃO ---
-        function exportToWhatsApp() {
-            if (pendingDrivers.length === 0) {
-                showToast("Nenhum condutor pendente para partilhar!");
-                return;
-            }
-
-            const dataHoje = new Date().toLocaleDateString('pt-BR');
-            let text = `🚨 *Relatório de Pendências - Check-list* 🚨\n📅 Data: ${dataHoje}\n\n*${pendingDrivers.length} condutores* ainda não preencheram o check-list hoje:\n\n`;
-            
-            pendingDrivers.forEach((driver, idx) => {
-                text += `${idx + 1}. *${driver.nome}*\n📍 Lotação: ${driver.lotacao} | 🚘 Placa: ${driver.placa}\n\n`;
-            });
-
-            text += `_Gerado automaticamente pelo Painel de Frotas_`;
-            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
-        }
-
-        function exportToHTML() {
-            if (pendingDrivers.length === 0) {
-                showToast("Nenhum condutor pendente para gerar relatório!");
-                return;
-            }
-
-            const dataHoje = new Date().toLocaleDateString('pt-BR');
-            
-            const htmlContent = `
-            <!DOCTYPE html>
-            <html lang="pt-PT">
-            <head>
-                <meta charset="UTF-8">
-                <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                <title>Relatório de Pendências</title>
-                <style>
-                    body { font-family: 'Segoe UI', system-ui, sans-serif; background-color: #f8fafc; color: #0f172a; padding: 40px; margin: 0; }
-                    .container { max-width: 900px; margin: 0 auto; background: white; padding: 40px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); }
-                    .header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #f1f5f9; padding-bottom: 20px; margin-bottom: 30px; }
-                    h1 { color: #0f172a; margin: 0; font-size: 28px; }
-                    .meta { color: #64748b; font-size: 14px; margin-top: 8px; font-weight: 500; }
-                    .summary { background: #fff1f2; color: #e11d48; padding: 12px 20px; border-radius: 8px; font-weight: bold; font-size: 18px; margin-bottom: 30px; display: inline-block; border: 1px solid #fecdd3; }
-                    table { width: 100%; border-collapse: collapse; }
-                    th, td { padding: 16px; text-align: left; border-bottom: 1px solid #e2e8f0; }
-                    th { background-color: #f8fafc; color: #475569; font-weight: bold; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; }
-                    td { font-size: 15px; }
-                    tr:hover { background-color: #f8fafc; }
-                    .badge { background-color: #ffe4e6; color: #e11d48; padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: bold; display: inline-flex; align-items: center; gap: 6px; }
-                    .badge::before { content: ""; display: block; width: 6px; height: 6px; border-radius: 50%; background-color: #e11d48; }
-                    .footer { margin-top: 50px; text-align: center; color: #94a3b8; font-size: 13px; border-top: 1px solid #e2e8f0; padding-top: 20px; }
-                    @media print { body { padding: 0; background: white; } .container { box-shadow: none; padding: 0; } }
-                </style>
-            </head>
-            <body>
-                <div class="container">
-                    <div class="header">
-                        <div>
-                            <h1>Relatório de Pendências de Check-list</h1>
-                            <div class="meta">Controlo Diário de Frotas</div>
-                        </div>
-                        <div style="text-align: right;">
-                            <div style="color: #0f172a; font-weight: bold; font-size: 18px;">${dataHoje}</div>
-                            <div class="meta">Documento Gerado Oficial</div>
-                        </div>
-                    </div>
+                
+                if (demandasManha.length > 0) {
+                    html += `
+                        <div class="mb-6">
+                            <div class="flex items-center mb-4">
+                                <div class="flex items-center space-x-2">
+                                    <svg class="h-6 w-6 text-yellow-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.25a.75.75 0 01.75.75v2.25a.75.75 0 01-1.5 0V3a.75.75 0 01.75-.75zM7.5 12a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM18.894 6.166a.75.75 0 00-1.06-1.06l-1.591 1.59a.75.75 0 101.06 1.061l1.591-1.59zM21.75 12a.75.75 0 01-.75.75h-2.25a.75.75 0 010-1.5H21a.75.75 0 01.75.75zM17.834 18.894a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 10-1.061 1.06l1.59 1.591zM12 18a.75.75 0 01.75.75V21a.75.75 0 01-1.5 0v-2.25A.75.75 0 0112 18zM7.758 17.303a.75.75 0 00-1.061-1.06l-1.591 1.59a.75.75 0 001.06 1.061l1.591-1.59zM6 12a.75.75 0 01-.75.75H3a.75.75 0 010-1.5h2.25A.75.75 0 016 12zM6.697 7.757a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 00-1.061 1.06l1.59 1.591z"/></svg>
+                                    <h4 class="text-xl font-bold text-gray-900">Manhã (06:00 - 11:59)</h4>
+                                </div>
+                                <div class="ml-4 px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-sm font-medium">
+                                    ${demandasManha.length} demanda${demandasManha.length !== 1 ? 's' : ''}
+                                </div>
+                            </div>
+                            <div class="space-y-4">
+                    `;
                     
-                    <div class="summary">
-                        Atenção: ${pendingDrivers.length} condutores ainda não realizaram o check-list hoje.
-                    </div>
-
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Condutor</th>
-                                <th>Lotação</th>
-                                <th>Placa do Veículo</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${pendingDrivers.map(d => `
-                                <tr>
-                                    <td><strong>${d.nome}</strong></td>
-                                    <td>${d.lotacao}</td>
-                                    <td style="font-family: monospace; font-size: 16px;">${d.placa}</td>
-                                    <td><span class="badge">Pendente</span></td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
-
-                    <div class="footer">Relatório gerado automaticamente pelo Sistema de Monitorização de Check-list.</div>
-                </div>
-            </body>
-            </html>
-            `;
-
-            const blob = new Blob([htmlContent], { type: 'text/html' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `Relatorio_Pendentes_${new Date().toISOString().split('T')[0]}.html`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+                    demandasManha.forEach(demanda => {
+                        const motorista = motoristas.find(m => m.nome === demanda.nomeMotorista);
+                        html += `
+                            <div class="timeline-item flex items-start space-x-4 pb-4">
+                                <div class="flex-shrink-0 w-10 h-10 bg-yellow-500 rounded-full flex items-center justify-center text-white font-bold text-sm z-10">${contador++}</div>
+                                <div class="flex-1 bg-gradient-to-r from-yellow-400 to-orange-500 rounded-lg p-4 text-white shadow-lg">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <h5 class="text-lg font-semibold text-white">${demanda.horario}</h5>
+                                        <div class="flex items-center space-x-2">
+                                            <span class="px-3 py-1 text-sm font-medium rounded-full bg-white bg-opacity-20 text-white border border-white border-opacity-30">${demanda.status}</span>
+                                            
+                                            <button onclick="compartilharWhatsApp('${demanda.id}')" class="p-1 bg-green-500 bg-opacity-80 hover:bg-opacity-100 rounded-full transition-colors" title="Enviar para Motorista (WhatsApp)">
+                                                <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24">
+                                                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.295-.883-.646-1.479-1.443-1.653-1.74-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 00-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/>
+                                                </svg>
+                                            </button>
+                                            <button onclick="editarDemanda('${demanda.id}')" class="p-1 bg-white bg-opacity-20 hover:bg-opacity-30 rounded-full transition-colors" title="Editar demanda">
+                                                <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                                            </button>
+                                            <button onclick="excluirDemanda('${demanda.id}')" class="p-1 bg-red-500 bg-opacity-80 hover:bg-opacity-100 rounded-full transition-colors" title="Excluir demanda">
+                                                <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                                        <div>
+                                            <p class="text-yellow-100"><strong>Solicitante:</strong> ${demanda.solicitante}</p>
+                                            <p class="text-yellow-100"><strong>Setor:</strong> ${demanda.setor}</p>
+                                            <p class="text-yellow-100"><strong>Partida:</strong> ${demanda.partida}</p>
+                                            ${demanda.numeroSei ? `<p class="text-yellow-100"><strong>Nº SEI:</strong> ${demanda.numeroSei}</p>` : ''}
+                                        </div>
+                                        <div>
+                                            <p class="text-yellow-100"><strong>Destino:</strong> ${demanda.destino}</p>
+                                            <p class="text-yellow-100"><strong>Placa:</strong> ${demanda.placaVeiculo || 'Não informado'}</p>
+                                            ${demanda.nomeMotorista ? `
+                                                <div class="flex items-center space-x-2 mt-1">
+                                                    <span class="text-yellow-100"><strong>Motorista:</strong></span>
+                                                    ${motorista && motorista.foto ? 
+                                                        `<img class="h-6 w-6 rounded-full object-cover" src="${motorista.foto}" alt="${demanda.nomeMotorista}">` :
+                                                        `<div class="h-6 w-6 rounded-full bg-gray-300 flex items-center justify-center"><svg class="h-3 w-3 text-gray-600" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></div>`
+                                                    }
+                                                    <span class="text-yellow-100">${demanda.nomeMotorista}</span>
+                                                </div>
+                                            ` : '<p class="text-yellow-100"><strong>Motorista:</strong> Não informado</p>'}
+                                        </div>
+                                    </div>
+                                    ${demanda.observacoes ? `<p class="mt-2 text-sm text-yellow-100"><strong>Obs:</strong> ${demanda.observacoes}</p>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    });
+                    html += '</div></div>';
+                }
+                
+                if (demandasTarde.length > 0) {
+                    html += `
+                        <div class="mb-6">
+                            <div class="flex items-center mb-4">
+                                <div class="flex items-center space-x-2">
+                                    <svg class="h-6 w-6 text-orange-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.25a.75.75 0 01.75.75v2.25a.75.75 0 01-1.5 0V3a.75.75 0 01.75-.75zM7.5 12a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM18.894 6.166a.75.75 0 00-1.06-1.06l-1.591 1.59a.75.75 0 101.06 1.061l1.591-1.59zM21.75 12a.75.75 0 01-.75.75h-2.25a.75.75 0 010-1.5H21a.75.75 0 01.75.75zM17.834 18.894a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 10-1.061 1.06l1.59 1.591zM12 18a.75.75 0 01.75.75V21a.75.75 0 01-1.5 0v-2.25A.75.75 0 0112 18zM7.758 17.303a.75.75 0 00-1.061-1.06l-1.591 1.59a.75.75 0 001.06 1.061l1.591-1.59zM6 12a.75.75 0 01-.75.75H3a.75.75 0 010-1.5h2.25A.75.75 0 016 12zM6.697 7.757a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 00-1.061 1.06l1.59 1.591z"/></svg>
+                                    <h4 class="text-xl font-bold text-gray-900">Tarde (12:00 - 17:59)</h4>
+                                </div>
+                                <div class="ml-4 px-3 py-1 bg-orange-100 text-orange-800 rounded-full text-sm font-medium">
+                                    ${demandasTarde.length} demanda${demandasTarde.length !== 1 ? 's' : ''}
+                                </div>
+                            </div>
+                            <div class="space-y-4">
+                    `;
+                    
+                    demandasTarde.forEach(demanda => {
+                        const motorista = motoristas.find(m => m.nome === demanda.nomeMotorista);
+                        html += `
+                            <div class="timeline-item flex items-start space-x-4 pb-4">
+                                <div class="flex-shrink-0 w-10 h-10 bg-orange-500 rounded-full flex items-center justify-center text-white font-bold text-sm z-10">${contador++}</div>
+                                <div class="flex-1 bg-gradient-to-r from-teal-500 to-cyan-600 rounded-lg p-4 text-white shadow-lg">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <h5 class="text-lg font-semibold text-white">${demanda.horario}</h5>
+                                        <div class="flex items-center space-x-2">
+                                            <span class="px-3 py-1 text-sm font-medium rounded-full bg-white bg-opacity-20 text-white border border-white border-opacity-30">${demanda.status}</span>
+                                            
+                                            <button onclick="compartilharWhatsApp('${demanda.id}')" class="p-1 bg-green-500 bg-opacity-80 hover:bg-opacity-100 rounded-full transition-colors" title="Enviar para Motorista (WhatsApp)">
+                                                <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24">
+                                                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.295-.883-.646-1.479-1.443-1.653-1.74-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 00-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/>
+                                                </svg>
+                                            </button>
+                                            <button onclick="editarDemanda('${demanda.id}')" class="p-1 bg-white bg-opacity-20 hover:bg-opacity-30 rounded-full transition-colors" title="Editar demanda">
+                                                <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                                            </button>
+                                            <button onclick="excluirDemanda('${demanda.id}')" class="p-1 bg-red-500 bg-opacity-80 hover:bg-opacity-100 rounded-full transition-colors" title="Excluir demanda">
+                                                <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                                        <div>
+                                            <p class="text-teal-100"><strong>Solicitante:</strong> ${demanda.solicitante}</p>
+                                            <p class="text-teal-100"><strong>Setor:</strong> ${demanda.setor}</p>
+                                            <p class="text-teal-100"><strong>Partida:</strong> ${demanda.partida}</p>
+                                            ${demanda.numeroSei ? `<p class="text-teal-100"><strong>Nº SEI:</strong> ${demanda.numeroSei}</p>` : ''}
+                                        </div>
+                                        <div>
+                                            <p class="text-teal-100"><strong>Destino:</strong> ${demanda.destino}</p>
+                                            <p class="text-teal-100"><strong>Placa:</strong> ${demanda.placaVeiculo || 'Não informado'}</p>
+                                            ${demanda.nomeMotorista ? `
+                                                <div class="flex items-center space-x-2 mt-1">
+                                                    <span class="text-teal-100"><strong>Motorista:</strong></span>
+                                                    ${motorista && motorista.foto ? 
+                                                        `<img class="h-6 w-6 rounded-full object-cover" src="${motorista.foto}" alt="${demanda.nomeMotorista}">` :
+                                                        `<div class="h-6 w-6 rounded-full bg-gray-300 flex items-center justify-center"><svg class="h-3 w-3 text-gray-600" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></div>`
+                                                    }
+                                                    <span class="text-teal-100">${demanda.nomeMotorista}</span>
+                                                </div>
+                                            ` : '<p class="text-teal-100"><strong>Motorista:</strong> Não informado</p>'}
+                                        </div>
+                                    </div>
+                                    ${demanda.observacoes ? `<p class="mt-2 text-sm text-teal-100"><strong>Obs:</strong> ${demanda.observacoes}</p>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    });
+                    html += '</div></div>';
+                }
+                
+                if (demandasNoite.length > 0) {
+                    html += `
+                        <div class="mb-6">
+                            <div class="flex items-center mb-4">
+                                <div class="flex items-center space-x-2">
+                                    <svg class="h-6 w-6 text-indigo-500" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M9.528 1.718a.75.75 0 01.162.819A8.97 8.97 0 009 6a9 9 0 009 9 8.97 8.97 0 003.463-.69.75.75 0 01.981.98 10.503 10.503 0 01-9.694 6.46c-5.799 0-10.5-4.701-10.5-10.5 0-4.368 2.667-8.112 6.46-9.694a.75.75 0 01.818.162z" clip-rule="evenodd"/></svg>
+                                    <h4 class="text-xl font-bold text-gray-900">Noite (18:00 - 05:59)</h4>
+                                </div>
+                                <div class="ml-4 px-3 py-1 bg-indigo-100 text-indigo-800 rounded-full text-sm font-medium">
+                                    ${demandasNoite.length} demanda${demandasNoite.length !== 1 ? 's' : ''}
+                                </div>
+                            </div>
+                            <div class="space-y-4">
+                    `;
+                    
+                    demandasNoite.forEach(demanda => {
+                        const motorista = motoristas.find(m => m.nome === demanda.nomeMotorista);
+                        html += `
+                            <div class="timeline-item flex items-start space-x-4 pb-4">
+                                <div class="flex-shrink-0 w-10 h-10 bg-indigo-500 rounded-full flex items-center justify-center text-white font-bold text-sm z-10">${contador++}</div>
+                                <div class="flex-1 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-lg p-4 text-white shadow-lg">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <h5 class="text-lg font-semibold text-white">${demanda.horario}</h5>
+                                        <div class="flex items-center space-x-2">
+                                            <span class="px-3 py-1 text-sm font-medium rounded-full bg-white bg-opacity-20 text-white border border-white border-opacity-30">${demanda.status}</span>
+                                            
+                                            <button onclick="compartilharWhatsApp('${demanda.id}')" class="p-1 bg-green-500 bg-opacity-80 hover:bg-opacity-100 rounded-full transition-colors" title="Enviar para Motorista (WhatsApp)">
+                                                <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24">
+                                                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.295-.883-.646-1.479-1.443-1.653-1.74-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 00-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/>
+                                                </svg>
+                                            </button>
+                                            <button onclick="editarDemanda('${demanda.id}')" class="p-1 bg-white bg-opacity-20 hover:bg-opacity-30 rounded-full transition-colors" title="Editar demanda">
+                                                <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                                            </button>
+                                            <button onclick="excluirDemanda('${demanda.id}')" class="p-1 bg-red-500 bg-opacity-80 hover:bg-opacity-100 rounded-full transition-colors" title="Excluir demanda">
+                                                <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                                        <div>
+                                            <p class="text-indigo-100"><strong>Solicitante:</strong> ${demanda.solicitante}</p>
+                                            <p class="text-indigo-100"><strong>Setor:</strong> ${demanda.setor}</p>
+                                            <p class="text-indigo-100"><strong>Partida:</strong> ${demanda.partida}</p>
+                                            ${demanda.numeroSei ? `<p class="text-indigo-100"><strong>Nº SEI:</strong> ${demanda.numeroSei}</p>` : ''}
+                                        </div>
+                                        <div>
+                                            <p class="text-indigo-100"><strong>Destino:</strong> ${demanda.destino}</p>
+                                            <p class="text-indigo-100"><strong>Placa:</strong> ${demanda.placaVeiculo || 'Não informado'}</p>
+                                            ${demanda.nomeMotorista ? `
+                                                <div class="flex items-center space-x-2 mt-1">
+                                                    <span class="text-indigo-100"><strong>Motorista:</strong></span>
+                                                    ${motorista && motorista.foto ? 
+                                                        `<img class="h-6 w-6 rounded-full object-cover" src="${motorista.foto}" alt="${demanda.nomeMotorista}">` :
+                                                        `<div class="h-6 w-6 rounded-full bg-gray-300 flex items-center justify-center"><svg class="h-3 w-3 text-gray-600" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></div>`
+                                                    }
+                                                    <span class="text-indigo-100">${demanda.nomeMotorista}</span>
+                                                </div>
+                                            ` : '<p class="text-indigo-100"><strong>Motorista:</strong> Não informado</p>'}
+                                        </div>
+                                    </div>
+                                    ${demanda.observacoes ? `<p class="mt-2 text-sm text-indigo-100"><strong>Obs:</strong> ${demanda.observacoes}</p>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    });
+                    html += '</div></div>';
+                }
+                
+                html += '</div>';
+            });
             
-            showToast("Relatório descarregado com sucesso!");
+            container.innerHTML = html;
         }
 
-        // Iniciar Dashboard na primeira carga
-        updateDashboard();
-        // Chama a API automaticamente logo ao abrir
-        syncExecutions();
+        function updateEscala() {
+            const demandasOrdenadas = demandas.filter(d => isDataNaSemanaAtual(d.dataDemanda) && d.status !== 'Concluída').sort((a, b) => new Date(a.dataDemanda + 'T' + a.horario) - new Date(b.dataDemanda + 'T' + b.horario));
+            const tbody = document.getElementById('escalaTableBody');
+            if(!tbody) return;
+            if (demandasOrdenadas.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="px-6 py-8 text-center text-gray-500">Nenhuma demanda na escala</td></tr>';
+                return;
+            }
+            tbody.innerHTML = demandasOrdenadas.map((demanda, index) => {
+                const motorista = motoristas.find(m => m.nome === demanda.nomeMotorista);
+                return `
+                <tr class="border-b">
+                    <td class="p-3 font-bold">${demanda.horario}</td>
+                    <td class="p-3">TR${demanda.id.toString().padStart(4, '0')}</td>
+                    <td class="p-3 font-bold">${demanda.destino}</td>
+                    <td class="p-3">${demanda.solicitante}</td>
+                    <td class="p-3">${demanda.numeroSei || '-'}</td>
+                    <td class="p-3">${demanda.placaVeiculo || '-'}</td>
+                    <td class="p-3">${demanda.nomeMotorista || '-'}</td>
+                    <td class="p-3"><button onclick="alterarStatus('${demanda.id}', 'Concluída')" class="text-green-600 font-bold">Concluir</button></td>
+                </tr>`;
+            }).join('');
+        }
 
+        async function alterarStatus(id, novoStatus) {
+            try {
+                await db.collection('demandas').doc(id).update({ status: novoStatus });
+                mostrarMensagem(`Status alterado para: ${novoStatus}`, 'success');
+            } catch (error) {
+                console.error(error);
+                mostrarMensagem('Erro.', 'error');
+            }
+        }
+        
+        async function excluirDemandaCalendario(id) {
+            if(confirm('Tem certeza que deseja excluir?')) {
+                await db.collection('demandas').doc(id).delete();
+                mostrarMensagem('Excluída', 'success');
+            }
+        }
+        
+        async function excluirDemanda(id) {
+            excluirDemandaCalendario(id);
+        }
+
+        function initializePhotoUpload() {
+            const fileInput = document.getElementById('fotoMotorista');
+            if(!fileInput) return;
+            fileInput.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        document.getElementById('previewImage').src = e.target.result;
+                        document.getElementById('previewContainer').classList.remove('hidden');
+                        document.getElementById('uploadPlaceholder').classList.add('hidden');
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+        }
+        
+        function updateListaMotoristas() {
+             const select = document.getElementById('nomeMotorista');
+             if(select) {
+                 select.innerHTML = '<option value="">Selecione um motorista</option>';
+                 motoristas.forEach(m => {
+                     const opt = document.createElement('option');
+                     opt.value = m.nome; opt.textContent = m.nome;
+                     select.appendChild(opt);
+                 });
+             }
+        }
+        function updateSelectMotoristas() {}
+
+        // ==========================================
+        // GERAÇÃO DE RELATÓRIOS
+        // ==========================================
+        function getDemandasConcluidas() {
+            return demandas.filter(d => d.status === 'Concluída').sort((a, b) => new Date(b.dataCadastro) - new Date(a.dataCadastro));
+        }
+
+        function gerarTabelaRelatorio() {
+            const concluidas = getDemandasConcluidas();
+            let tbody = '';
+            if (concluidas.length === 0) {
+                tbody = '<tr><td colspan="8" style="padding: 15px; text-align: center;">Nenhuma demanda.</td></tr>';
+            } else {
+                concluidas.forEach(d => {
+                    tbody += `<tr style="border-bottom: 1px solid #e5e7eb;">
+                        <td style="padding: 12px 8px;">${formatarDataBrasil(d.dataDemanda)}</td>
+                        <td style="padding: 12px 8px; font-weight:bold;">${d.horario}</td>
+                        <td style="padding: 12px 8px;">${d.solicitante}</td>
+                        <td style="padding: 12px 8px;">${d.partida}</td>
+                        <td style="padding: 12px 8px;">${d.destino}</td>
+                        <td style="padding: 12px 8px;">${d.nomeMotorista || '-'}</td>
+                        <td style="padding: 12px 8px;">${d.placaVeiculo || '-'}</td>
+                        <td style="padding: 12px 8px;">${d.numeroSei || '-'}</td>
+                    </tr>`;
+                });
+            }
+            return `<table border="1" style="width: 100%; border-collapse: collapse;">
+                <thead style="background: #374151; color: white;">
+                    <tr><th>Data</th><th>Hora</th><th>Solicitante</th><th>Partida</th><th>Destino</th><th>Motorista</th><th>Placa</th><th>SEI</th></tr>
+                </thead>
+                <tbody>${tbody}</tbody>
+            </table>`;
+        }
+
+        function gerarEstruturaPagina(titulo, botoesExtras = '', scriptExtra = '') {
+            return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${titulo}</title><style>body{font-family:sans-serif;padding:20px;}table{width:100%;text-align:left;}th,td{padding:10px;border-bottom:1px solid #ddd;}</style></head><body>
+            <h2>${titulo}</h2> ${botoesExtras} <br><br> ${gerarTabelaRelatorio()} ${scriptExtra} </body></html>`;
+        }
+
+        function gerarRelatorioHTML() {
+            const janela = window.open('', '_blank');
+            janela.document.write(gerarEstruturaPagina('Histórico Completo de Demandas', '<button onclick="window.print()">Imprimir</button>'));
+            janela.document.close();
+        }
+
+        function gerarRelatorioPDF() {
+            const janela = window.open('', '_blank');
+            janela.document.write(gerarEstruturaPagina('Relatório PDF'));
+            janela.document.close();
+            setTimeout(() => janela.print(), 1000);
+        }
+
+        function gerarViewExcel() {
+            const botaoExcel = `<button onclick="baixarExcel()">Fazer Download em Excel</button>`;
+            const scriptExcel = `<script>
+                function baixarExcel() {
+                    const tabela = document.querySelector('table').outerHTML;
+                    const htmlBase = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body>' + tabela + '</body></html>';
+                    const blob = new Blob([htmlBase], { type: 'application/vnd.ms-excel' });
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob);
+                    a.download = 'SEMCAS_Demandas.xls';
+                    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                }
+            <\/script>`;
+            const janela = window.open('', '_blank');
+            janela.document.write(gerarEstruturaPagina('Exportar Excel', botaoExcel, scriptExcel));
+            janela.document.close();
+        }
     </script>
-</body>
+ </body>
 </html>
